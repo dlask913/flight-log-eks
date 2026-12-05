@@ -1,0 +1,44 @@
+# Terraform local data, state, plans, and private variable values
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
+!*.example.tfvars
+!*.example.tfvars.json
+# Commit .terraform.lock.hcl to keep provider selections reproducible.
+
+# Local credentials and environment settings
+.env
+.env.*
+!.env.example
+!.env.*.example
+.aws/
+*.pem
+*.key
+
+# Vue / Node
+node_modules/
+dist/
+coverage/
+
+# Java / Gradle / Maven
+.gradle/
+build/
+target/
+*.class
+
+# Local uploads and logs
+/uploads/
+*.log
+
+# Editor and OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
