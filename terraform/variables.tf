@@ -74,3 +74,17 @@ variable "db_subnet_cidrs" {
   default     = ["10.50.21.0/24", "10.50.22.0/24"]
   nullable    = false
 }
+
+variable "ecr_repository_names" {
+  description = "ECR 저장소 이름 (배포 단위)"
+  type        = list(string)
+  default     = ["frontend", "flight-record-service", "media-service"]
+  nullable    = false
+}
+
+variable "ecr_force_delete" {
+  description = "destroy 시 이미지가 남아 있어도 저장소 삭제 (학습 환경용)"
+  type        = bool
+  default     = true
+  nullable    = false
+}

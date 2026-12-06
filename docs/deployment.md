@@ -2,35 +2,42 @@
 
 ### Terraform 작성 순서
 
-먼저 네트워크를 작성하고 확인한 뒤, 이를 사용하는 데이터 서비스와 EKS를 추가합니다. 아래는 구현·검증 단계이며, Terraform의 실제 리소스 생성 순서는 파일명이 아니라 리소스 간 참조와 의존성으로 결정됩니다.
+먼저 네트워크를 작성하고 확인한 뒤, 의존성이 없는 ECR, EKS, 그리고 EKS 보안 그룹을 참조하는 RDS·EFS 순서로 추가합니다. IAM 역할과 보안 그룹은 별도 단계로 나누지 않고, 해당 리소스를 사용하는 모듈 안에 함께 정의합니다. 아래는 구현·검증 단계이며, Terraform의 실제 리소스 생성 순서는 파일명이 아니라 리소스 간 참조와 의존성으로 결정됩니다.
 
-| 단계 | 작성 대상 | 핵심 내용 및 확인 사항 |
-| --- | --- | --- |
-| 1 | 기본 설정과 상태 관리 | AWS 인증·계정·리전 확인, Terraform 및 AWS Provider 버전 제약, 변수, 공통 태그, 상태 저장 방식 결정 |
-| 2 | 네트워크 | VPC, 서브넷 6개, IGW, Elastic IP, NAT 1개, Public/App/DB 라우트 테이블과 연결 구성 |
-| 3 | IAM과 보안 그룹 | EKS 클러스터·노드 역할, RDS DB 포트 접근, EFS NFS 접근 범위 정의 |
-| 4 | ECR·RDS·EFS | frontend/flight-record-service/media-service 저장소 3개, DB Subnet Group, RDS Single-AZ 1개, EFS와 App Subnet별 Mount Target 생성 |
-| 5 | EKS | 클러스터 접근 설정, Managed Node Group 최소·희망 용량 2대, VPC CNI·CoreDNS·kube-proxy 등 기본 Add-on 구성 |
-| 6 | 클러스터 내부 구성 | AWS Load Balancer Controller, EFS CSI Driver와 각각의 AWS 접근 권한 구성 |
-| 7 | 애플리케이션 배포 | 서비스별 DB·계정과 스키마 준비, 이미지 빌드 및 ECR Push, Deployment·Service·Ingress 및 Media 공유 PVC 배포 |
+| 단계 | 작성 대상 | 모듈 | 핵심 내용 및 확인 사항 |
+| --- | --- | --- | --- |
+| 1 | 기본 설정과 상태 관리 | 루트(`terraform/`) | AWS 인증·계정·리전 확인, Terraform 및 AWS Provider 버전 제약, 변수, 공통 태그, 상태 저장 방식 결정 |
+| 2 | 네트워크 | `network` | VPC, 서브넷 6개, IGW, Elastic IP, NAT 1개, Public/App/DB 라우트 테이블과 연결, ALB 자동 탐색용 서브넷 태그 |
+| 3 | ECR | `ecr` | frontend/flight-record-service/media-service 저장소 3개, 푸시 시 이미지 스캔, 수명 주기 정책 |
+| 4 | EKS | `eks` | 클러스터·노드 IAM 역할, 클러스터 접근 설정, Managed Node Group 최소·희망 용량 2대, VPC CNI·CoreDNS·kube-proxy 등 기본 Add-on 구성 |
+| 5 | RDS·EFS | `database`, `efs` | DB Subnet Group, RDS Single-AZ 1개, EFS와 App Subnet별 Mount Target 생성, 보안 그룹은 EKS 노드에서 오는 DB 포트·NFS(2049) 접근만 허용 |
+| 6 | 클러스터 내부 구성 | - | AWS Load Balancer Controller, EFS CSI Driver와 각각의 AWS 접근 권한 구성 |
+| 7 | 애플리케이션 배포 | - | 서비스별 DB·계정과 스키마 준비, 이미지 빌드 및 ECR Push, Deployment·Service·Ingress 및 Media 공유 PVC 배포 |
+
+> RDS·EFS 보안 그룹은 허용할 출발지로 EKS 보안 그룹을 참조하므로 EKS 다음 단계에 작성합니다. 고객 관리형 KMS 키(`kms` 모듈)는 선택 사항이며, 기본적으로 AWS 관리형 키로 암호화합니다.
 
 <br>
 
 ### 첫 구현 범위와 파일 구성
 
-첫 단계에서는 **VPC 1개 + 서브넷 6개 + IGW 1개 + NAT 1개 + 라우팅**까지 구현합니다. 루트 모듈(`terraform/`)은 Provider·변수·공통 태그를 관리하고 하위 모듈을 조합하며, 리소스는 함께 생성·삭제되는 단위로 `modules/` 아래에 나눕니다. 이후 단계의 모듈(kms, database, efs, ecr, eks 등)은 해당 단계에서 추가합니다.
+첫 단계에서는 **VPC 1개 + 서브넷 6개 + IGW 1개 + NAT 1개 + 라우팅**까지 구현합니다. 루트 모듈(`terraform/`)은 Provider·변수·공통 태그를 관리하고 하위 모듈을 조합하며, 리소스는 함께 생성·삭제되는 단위로 `modules/` 아래에 나눕니다. 이후 단계의 모듈(eks, database, efs 등)은 해당 단계에서 추가합니다.
 
 ```text
 terraform/
 ├── versions.tf            # Terraform / Provider 버전 제약
 ├── providers.tf           # AWS Provider, 리전, 허용 계정, 공통 태그
-├── variables.tf           # 프로젝트명, 리전, VPC CIDR, AZ, 서브넷 CIDR
+├── variables.tf           # 프로젝트명, 리전, VPC CIDR, AZ, 서브넷 CIDR, ECR 저장소 이름
 ├── locals.tf              # 공통 이름과 태그
 ├── main.tf                # 하위 모듈 호출
-├── outputs.tf             # 계정·리전, VPC ID, 용도별 Subnet ID
+├── outputs.tf             # 계정·리전, VPC ID, 용도별 Subnet ID, ECR 저장소 URL
 ├── terraform.example.tfvars
 └── modules/
-    └── network/           # VPC, 서브넷 6개, IGW, EIP, NAT, 라우트 테이블
+    ├── network/           # VPC, 서브넷 6개, IGW, EIP, NAT, 라우트 테이블
+    │   ├── versions.tf
+    │   ├── variables.tf
+    │   ├── main.tf
+    │   └── outputs.tf
+    └── ecr/               # 저장소 3개, 수명 주기 정책
         ├── versions.tf
         ├── variables.tf
         ├── main.tf
