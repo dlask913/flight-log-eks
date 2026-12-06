@@ -18,16 +18,23 @@
 
 ### 첫 구현 범위와 파일 구성
 
-첫 단계에서는 **VPC 1개 + 서브넷 6개 + IGW 1개 + NAT 1개 + 라우팅**까지 구현합니다. 다음은 생성 예정인 파일 구조이며, 현재 저장소에 Terraform 코드가 작성된 상태는 아닙니다.
+첫 단계에서는 **VPC 1개 + 서브넷 6개 + IGW 1개 + NAT 1개 + 라우팅**까지 구현합니다. 루트 모듈(`terraform/`)은 Provider·변수·공통 태그를 관리하고 하위 모듈을 조합하며, 리소스는 함께 생성·삭제되는 단위로 `modules/` 아래에 나눕니다. 이후 단계의 모듈(kms, database, efs, ecr, eks 등)은 해당 단계에서 추가합니다.
 
 ```text
 terraform/
-├── versions.tf       # Terraform / Provider 버전 제약
-├── providers.tf      # AWS Provider와 리전
-├── variables.tf      # 프로젝트명, VPC CIDR, AZ, 서브넷 CIDR
-├── locals.tf         # 공통 이름과 태그
-├── network.tf        # VPC, 서브넷 6개, IGW, NAT, 라우팅
-└── outputs.tf        # VPC ID, 용도별 Subnet ID
+├── versions.tf            # Terraform / Provider 버전 제약
+├── providers.tf           # AWS Provider, 리전, 허용 계정, 공통 태그
+├── variables.tf           # 프로젝트명, 리전, VPC CIDR, AZ, 서브넷 CIDR
+├── locals.tf              # 공통 이름과 태그
+├── main.tf                # 하위 모듈 호출
+├── outputs.tf             # 계정·리전, VPC ID, 용도별 Subnet ID
+├── terraform.example.tfvars
+└── modules/
+    └── network/           # VPC, 서브넷 6개, IGW, EIP, NAT, 라우트 테이블
+        ├── versions.tf
+        ├── variables.tf
+        ├── main.tf
+        └── outputs.tf
 ```
 
 <br>
