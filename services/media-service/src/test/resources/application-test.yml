@@ -1,0 +1,9 @@
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/media_test_db}
+    username: ${TEST_DB_USERNAME:postgres}
+    password: ${TEST_DB_PASSWORD}
+
+media:
+  storage:
+    root-path: ${java.io.tmpdir}/media-service-test-${random.uuid}

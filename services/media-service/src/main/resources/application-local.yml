@@ -1,0 +1,12 @@
+server:
+  port: ${SERVER_PORT:8082}
+
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/media_db}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD}
+
+media:
+  storage:
+    root-path: ${MEDIA_STORAGE_ROOT:./uploads}

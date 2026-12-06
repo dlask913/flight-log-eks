@@ -13,6 +13,92 @@
 
 <br>
 
+### DB 구성
+
+두 서비스는 같은 PostgreSQL 서버를 사용하더라도 DB를 분리합니다. 테스트 역시 로컬 PostgreSQL의 별도 DB를 사용합니다.
+
+#### 프로필 구성
+
+| 프로필 | flight-record-service DB | media-service DB | HTTP 포트 | 활성화 |
+| --- | --- | --- | --- | --- |
+| `local` | `flight_record_db` | `media_db` | 8081 / 8082 | 프로필을 지정하지 않으면 기본 적용 |
+| `prod` | 서비스별 `DB_URL`로 지정 | 서비스별 `DB_URL`로 지정 | 둘 다 기본 8080 | `SPRING_PROFILES_ACTIVE=prod` |
+| `test` | `flight_record_test_db` | `media_test_db` | 현재 테스트는 실제 HTTP 서버를 열지 않음 | 통합 테스트의 `@ActiveProfiles("test")` |
+
+`local`, `prod`, `test`를 동시에 활성화하지 않습니다. 각 서비스의 환경변수는 해당 서비스 프로세스에 설정합니다.
+
+```text
+src/main/resources/
+├─ application.yml             # 공통 설정, 기본 프로필 local
+├─ application-local.yml       # 로컬 PostgreSQL, 개발 포트
+├─ application-prod.yml        # 운영 환경변수
+└─ db/migration/V1__*.sql       # 서비스별 초기 스키마
+
+src/test/resources/
+└─ application-test.yml        # 테스트 전용 PostgreSQL
+```
+
+
+#### 로컬 DB 생성
+
+PostgreSQL 서버가 `localhost:5432`에서 실행 중이어야 합니다. 비밀번호는 PostgreSQL 설치 시 설정한 계정 비밀번호를 사용합니다.
+
+```powershell
+& 'C:\Program Files\PostgreSQL\17\bin\psql.exe' `
+  -h localhost -p 5432 -U postgres -d postgres -W `
+  -f .\scripts\create-local-databases.sql
+```
+
+#### local 실행
+
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = 'local'
+$dbCredential = Get-Credential -UserName postgres -Message '로컬 PostgreSQL 접속 계정'
+$env:DB_USERNAME = $dbCredential.UserName
+$env:DB_PASSWORD = $dbCredential.GetNetworkCredential().Password
+.\gradlew.bat bootRun
+```
+
+기본 접속 URL:
+
+```text
+flight-record-service: jdbc:postgresql://localhost:5432/flight_record_db
+media-service:         jdbc:postgresql://localhost:5432/media_db
+```
+
+
+#### test 실행
+
+테스트용 DB를 먼저 생성한 뒤 각 서비스 디렉터리에서 실행합니다.
+
+```powershell
+$testCredential = Get-Credential -UserName postgres -Message '테스트 PostgreSQL 접속 계정'
+$env:TEST_DB_USERNAME = $testCredential.UserName
+$env:TEST_DB_PASSWORD = $testCredential.GetNetworkCredential().Password
+.\gradlew.bat test
+```
+
+#### prod 실행
+
+각 서비스의 배포 환경에서 다음 변수를 제공합니다. 운영 URL, 사용자명, 비밀번호에는 기본값이 없습니다.
+
+| 변수 | 용도 |
+| --- | --- |
+| `SPRING_PROFILES_ACTIVE` | `prod` |
+| `DB_URL` | 해당 서비스 전용 PostgreSQL JDBC URL |
+| `DB_USERNAME` | 해당 서비스 DB 계정 |
+| `DB_PASSWORD` | 해당 계정 비밀번호, 배포 환경의 Secret으로 주입 |
+| `SERVER_PORT` | 선택, 기본 8080 |
+| `MEDIA_STORAGE_ROOT` | media-service만 사용, 기본 `/media/images` |
+
+#### 참고 자료
+
+- [Spring Boot Profiles](https://docs.spring.io/spring-boot/reference/features/profiles.html)
+- [Spring Boot Database Initialization](https://docs.spring.io/spring-boot/how-to/data-initialization.html)
+
+<br>
+
 ### 데이터 모델 (ERD)
 
 **게스트는 탑승 기록과 사진을 각각 소유하며, 사진은 기록에 연결하기 전에도 존재할 수 있습니다.**
