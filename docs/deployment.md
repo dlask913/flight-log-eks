@@ -9,7 +9,7 @@
 | 1 | 기본 설정과 상태 관리 | AWS 인증·계정·리전 확인, Terraform 및 AWS Provider 버전 제약, 변수, 공통 태그, 상태 저장 방식 결정 |
 | 2 | 네트워크 | VPC, 서브넷 6개, IGW, Elastic IP, NAT 1개, Public/App/DB 라우트 테이블과 연결 구성 |
 | 3 | IAM과 보안 그룹 | EKS 클러스터·노드 역할, RDS DB 포트 접근, EFS NFS 접근 범위 정의 |
-| 4 | ECR·RDS·EFS | frontend/flight-log-service/media-service 저장소 3개, DB Subnet Group, RDS Single-AZ 1개, EFS와 App Subnet별 Mount Target 생성 |
+| 4 | ECR·RDS·EFS | frontend/flight-record-service/media-service 저장소 3개, DB Subnet Group, RDS Single-AZ 1개, EFS와 App Subnet별 Mount Target 생성 |
 | 5 | EKS | 클러스터 접근 설정, Managed Node Group 최소·희망 용량 2대, VPC CNI·CoreDNS·kube-proxy 등 기본 Add-on 구성 |
 | 6 | 클러스터 내부 구성 | AWS Load Balancer Controller, EFS CSI Driver와 각각의 AWS 접근 권한 구성 |
 | 7 | 애플리케이션 배포 | 서비스별 DB·계정과 스키마 준비, 이미지 빌드 및 ECR Push, Deployment·Service·Ingress 및 Media 공유 PVC 배포 |

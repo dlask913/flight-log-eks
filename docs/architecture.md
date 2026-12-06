@@ -17,10 +17,10 @@
 | NAT Gateway | Public Subnet A에 1개 | 두 App Private Subnet이 공유하는 외부 IPv4 통신 경로 |
 | EKS Cluster | 1개 | Kubernetes 클러스터, Control Plane은 AWS 관리 |
 | Managed Node Group | 1개, EC2 최소 2대 | 두 App Private Subnet에 걸쳐 워커 노드 운영 |
-| 애플리케이션 | Frontend, Flight Log, Media의 Deployment 3개 | 각 애플리케이션의 복제본을 두 AZ에 분산 배치하도록 설정 |
+| 애플리케이션 | Frontend, Flight Record, Media의 Deployment 3개 | 각 애플리케이션의 복제본을 두 AZ에 분산 배치하도록 설정 |
 | Amazon RDS | DB Private Subnet A에 Single-AZ 1개 | 백엔드 데이터 저장, Standby 없음 |
 | Amazon EFS | 공유 파일 시스템 1개, Mount Target은 AZ별 1개 | Media Pod들이 EFS CSI Driver를 통해 사진 원본·썸네일 공유 |
-| Amazon ECR | frontend / flight-log-service / media-service 저장소 3개 | 배포 단위별 컨테이너 이미지 보관 |
+| Amazon ECR | frontend / flight-record-service / media-service 저장소 3개 | 배포 단위별 컨테이너 이미지 보관 |
 
 <br>
 
@@ -41,7 +41,7 @@ VPC 안에 Public 2개, App Private 2개, DB Private 2개로 **총 6개 서브�
 ### 주요 통신 흐름
 
 1. **사용자 요청:** 사용자 → 인터넷 → IGW → ALB → Frontend / Backend Pod.
-2. **데이터베이스:** 두 AZ의 Flight Log / Media Pod → 동일한 RDS Single-AZ 인스턴스 내 각 서비스 전용 DB.
+2. **데이터베이스:** 두 AZ의 Flight Record / Media Pod → 동일한 RDS Single-AZ 인스턴스 내 각 서비스 전용 DB.
 3. **공유 파일:** Media Pod → 해당 AZ의 EFS Mount Target → 사진 원본·썸네일 파일.
 4. **이미지 다운로드:** 두 AZ의 EKS 노드 → Public Subnet A의 공유 NAT Gateway → IGW → ECR 공개 엔드포인트. 이미지 레이어 다운로드에는 Amazon S3 접근도 필요합니다.
 5. **기타 외부 통신:** 두 AZ의 노드 또는 Pod → Public Subnet A의 공유 NAT Gateway → IGW → 외부 API / 패키지 저장소.

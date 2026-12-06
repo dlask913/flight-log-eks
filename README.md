@@ -5,7 +5,7 @@
 
 ### 구현 범위
 
-- 닉네임 입력 → 탑승 기록 등록 → 사진 첨부 → 내 기록 및 사진 조회 순서로 사용한다. 
+- 닉네임 입력 → 탑승 기록 작성·사진 업로드(선택) → 기록 저장·사진 연결 → 내 기록 및 사진 조회 순서로 사용한다. 기록 저장 전에 사진을 업로드하거나, 저장한 기록에 사진을 추가할 수 있다.
 - 항공사·공항 목록은 초기 데이터로 제공하고, 탑승 내용은 사용자가 직접 입력한다.
 
 ```
@@ -19,14 +19,14 @@
 
 | 배포 단위 | 역할 |
 | --- | --- |
-| `frontend` | Vue 3 기반 기록 작성·조회, 사진 첨부, 통계 화면 |
-| `flight-log-service` | 탑승 기록과 소유권 관리, 간단한 통계 |
+| `frontend` | Vue 3 + Quasar 기반 기록 작성·조회, 사진 첨부, 통계 화면 |
+| `flight-record-service` | 탑승 기록과 소유권 관리, 간단한 통계 |
 | `media-service` | 사진 파일과 메타데이터 관리, 썸네일 생성 |
 
 ### 기술 스택
 
 - Backend: Spring Boot, Spring Data JPA
-- Frontend: Vue 3
+- Frontend: Vue 3, Quasar Framework
 - Database: PostgreSQL
 - Container: Docker
 - Infrastructure: AWS, Terraform, Kubernetes
@@ -38,9 +38,9 @@
 .
 ├── .github/
 │   └── workflows/           # 서비스별 CI/CD 워크플로 (작성 예정)
-├── frontend/                # Vue 3 프론트엔드
+├── frontend/                # Vue 3 + Quasar 프론트엔드
 ├── services/
-│   ├── flight-log-service/  # Spring Boot 탑승 기록 서비스
+│   ├── flight-record-service/  # Spring Boot 탑승 기록 서비스
 │   └── media-service/       # Spring Boot 사진 관리 서비스
 ├── terraform/               # AWS 인프라 코드
 ├── k8s/                     # Deployment, Service, Ingress, PVC 등 배포 설정
@@ -55,6 +55,7 @@
 
 
 <br>
+
 
 ## 인프라 구성도
 
@@ -72,6 +73,18 @@
 <br>
 
 ## 상세 문서
+
+### [프론트엔드 화면 및 실행 안내](frontend/README.md)
+
+- 로컬 실행 방법
+- 닉네임 입력, 탑승 기록 작성·미리보기, 저장 완료, 전체 목록 화면 설명과 캡처
+- 주요 화면·컴포넌트·상태 관리 코드의 역할
+
+### [백엔드 서비스 및 데이터 설계](services/README.md)
+
+- 서비스별 담당 기능과 데이터 저장소
+- 게스트·탑승 기록·사진의 ERD와 서비스 간 관계
+- 기록 생성 전 사진 업로드를 고려한 데이터 관계와 컬럼 규칙
 
 ### [아키텍처 및 설계 이유](docs/architecture.md)
 
@@ -93,3 +106,17 @@
 - 검증 및 적용 순서
 - Terraform 상태 관리
 - 서비스별 이미지 배포 계획과 기능 검증 항목
+
+### 커밋 컨벤션
+
+[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)를 기반 `type(scope): 한국어 설명` 형식 사용
+
+- **type:** `feat` 기능 추가, `fix` 오류 수정, `refactor` 구조 개선, `docs` 문서, `test` 테스트, `build` 의존성·빌드 설정, `ci` 자동화, `chore` 기타 관리
+- **scope:** `frontend`, `flight-record`, `media`, `terraform`, `k8s`, `repo` (저장소 공통)
+
+```text
+feat(flight-record): 탑승 기록 등록 API 구현
+fix(media): 사진 삭제 시 소유권 검증 누락 수정
+docs: 로컬 실행 방법 추가
+ci(frontend): 이미지 빌드 워크플로 추가
+```
