@@ -25,3 +25,19 @@ output "db_subnet_ids" {
 output "ecr_repository_urls" {
   value = module.ecr.repository_urls
 }
+
+output "eks_cluster_name" {
+  value = module.eks.cluster_name
+}
+
+output "eks_cluster_security_group_id" {
+  value = module.eks.cluster_security_group_id
+}
+
+output "db_endpoint" {
+  value = module.database.endpoint
+}
+
+output "db_master_user_secret_arn" {
+  value = module.database.master_user_secret_arn
+}

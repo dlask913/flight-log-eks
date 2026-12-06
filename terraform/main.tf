@@ -16,3 +16,32 @@ module "ecr" {
   repository_names = var.ecr_repository_names
   force_delete     = var.ecr_force_delete
 }
+
+module "eks" {
+  source = "./modules/eks"
+
+  name_prefix                  = local.name_prefix
+  cluster_name                 = "${local.name_prefix}-eks"
+  cluster_version              = var.eks_cluster_version
+  subnet_ids                   = module.network.app_subnet_ids
+  endpoint_public_access_cidrs = var.eks_public_access_cidrs
+  admin_principal_arns         = [data.aws_caller_identity.current.arn]
+  cluster_log_types            = var.eks_cluster_log_types
+  addon_versions               = var.eks_addon_versions
+  node_instance_types          = var.eks_node_instance_types
+  node_min_size                = var.eks_node_min_size
+  node_desired_size            = var.eks_node_desired_size
+  node_max_size                = var.eks_node_max_size
+}
+
+module "database" {
+  source = "./modules/database"
+
+  name_prefix                = local.name_prefix
+  vpc_id                     = module.network.vpc_id
+  subnet_ids                 = module.network.db_subnet_ids
+  availability_zone          = var.azs[0] # AZ-A (문서 설계)
+  allowed_security_group_ids = [module.eks.cluster_security_group_id]
+  engine_version             = var.db_engine_version
+  instance_class             = var.db_instance_class
+}

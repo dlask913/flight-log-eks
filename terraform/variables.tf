@@ -88,3 +88,77 @@ variable "ecr_force_delete" {
   default     = true
   nullable    = false
 }
+
+variable "eks_cluster_version" {
+  description = "EKS Kubernetes 버전"
+  type        = string
+  default     = "1.37"
+  nullable    = false
+}
+
+variable "eks_public_access_cidrs" {
+  description = "EKS API 공개 엔드포인트 접근 허용 IP (terraform.tfvars에 입력)"
+  type        = list(string)
+  nullable    = false
+}
+
+variable "eks_cluster_log_types" {
+  description = "EKS 컨트롤 플레인 로그 종류 (audit: 누가 무엇을 했는지, authenticator: IAM 인증 기록)"
+  type        = list(string)
+  default     = ["audit", "authenticator"]
+  nullable    = false
+}
+
+variable "eks_addon_versions" {
+  description = "EKS Add-on 버전 (클러스터 버전 업그레이드 시 함께 갱신)"
+  type        = map(string)
+  nullable    = false
+  default = {
+    "vpc-cni"                = "v1.23.3-eksbuild.2"
+    "kube-proxy"             = "v1.37.0-eksbuild.39"
+    "coredns"                = "v1.14.7-eksbuild.35"
+    "eks-pod-identity-agent" = "v1.5.0-eksbuild.3"
+  }
+}
+
+variable "eks_node_instance_types" {
+  description = "EKS 노드 인스턴스 타입"
+  type        = list(string)
+  default     = ["t3.medium"]
+  nullable    = false
+}
+
+variable "eks_node_min_size" {
+  description = "EKS 노드 최소 수"
+  type        = number
+  default     = 2
+  nullable    = false
+}
+
+variable "eks_node_desired_size" {
+  description = "EKS 노드 희망 수 (실제로 띄우는 대수)"
+  type        = number
+  default     = 2
+  nullable    = false
+}
+
+variable "eks_node_max_size" {
+  description = "EKS 노드 최대 수"
+  type        = number
+  default     = 3
+  nullable    = false
+}
+
+variable "db_engine_version" {
+  description = "RDS PostgreSQL 버전 (마이너까지 고정)"
+  type        = string
+  default     = "18.7"
+  nullable    = false
+}
+
+variable "db_instance_class" {
+  description = "RDS 인스턴스 클래스"
+  type        = string
+  default     = "db.t4g.micro"
+  nullable    = false
+}
