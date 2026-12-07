@@ -54,3 +54,13 @@ module "efs" {
   subnet_ids                 = module.network.app_subnet_ids
   allowed_security_group_ids = [module.eks.cluster_security_group_id]
 }
+
+module "cluster_addons" {
+  source = "./modules/cluster-addons"
+
+  cluster_name          = module.eks.cluster_name
+  efs_csi_addon_version = var.eks_efs_csi_addon_version
+
+  # 처음부터 apply할 때 노드 그룹이 준비된 뒤 Add-on을 만들도록
+  depends_on = [module.eks]
+}

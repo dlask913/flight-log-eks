@@ -121,6 +121,13 @@ variable "eks_addon_versions" {
   }
 }
 
+variable "eks_efs_csi_addon_version" {
+  description = "aws-efs-csi-driver Add-on 버전 (Pod Identity 연결 때문에 eks_addon_versions와 분리)"
+  type        = string
+  default     = "v4.0.0-eksbuild.1"
+  nullable    = false
+}
+
 variable "eks_node_instance_types" {
   description = "EKS 노드 인스턴스 타입"
   type        = list(string)

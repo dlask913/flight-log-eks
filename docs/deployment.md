@@ -11,7 +11,7 @@
 | 3 | ECR | `ecr` | frontend/flight-record-service/media-service 저장소 3개, 푸시 시 이미지 스캔, 수명 주기 정책 |
 | 4 | EKS | `eks` | 클러스터·노드 IAM 역할, 클러스터 접근 설정, Managed Node Group 최소·희망 용량 2대, VPC CNI·CoreDNS·kube-proxy 등 기본 Add-on 구성 |
 | 5 | RDS·EFS | `database`, `efs` | DB Subnet Group, RDS Single-AZ 1개, EFS와 App Subnet별 Mount Target 생성, 보안 그룹은 EKS 노드에서 오는 DB 포트·NFS(2049) 접근만 허용 |
-| 6 | 클러스터 내부 구성 | - | AWS Load Balancer Controller, EFS CSI Driver와 각각의 AWS 접근 권한 구성 |
+| 6 | 클러스터 내부 구성 | `cluster-addons` + helm | LBC·EFS CSI Driver용 IAM 역할과 Pod Identity 연결, EFS CSI Driver Add-on은 Terraform으로, AWS Load Balancer Controller는 helm으로 설치 |
 | 7 | 애플리케이션 배포 | - | 서비스별 DB·계정과 스키마 준비, 이미지 빌드 및 ECR Push, Deployment·Service·Ingress 및 Media 공유 PVC 배포 |
 
 > RDS·EFS 보안 그룹은 허용할 출발지로 EKS 보안 그룹을 참조하므로 EKS 다음 단계에 작성합니다. 고객 관리형 KMS 키(`kms` 모듈)는 선택 사항이며, 기본적으로 AWS 관리형 키로 암호화합니다.
@@ -26,7 +26,7 @@
 terraform/
 ├── versions.tf            # Terraform / Provider 버전 제약
 ├── providers.tf           # AWS Provider, 리전, 허용 계정, 공통 태그
-├── variables.tf           # 프로젝트명, 리전, VPC CIDR, AZ, 서브넷 CIDR, ECR 저장소 이름, EKS 버전·접근 IP·노드 타입·노드 수, RDS 버전·인스턴스 클래스
+├── variables.tf           # 프로젝트명, 리전, VPC CIDR, AZ, 서브넷 CIDR, ECR 저장소 이름, EKS 버전·접근 IP·노드 타입·노드 수·Add-on 버전, RDS 버전·인스턴스 클래스
 ├── locals.tf              # 공통 이름과 태그
 ├── main.tf                # 하위 모듈 호출
 ├── outputs.tf             # 계정·리전, VPC ID, 용도별 Subnet ID, ECR 저장소 URL, EKS 클러스터 이름·보안 그룹, RDS 엔드포인트·비밀번호 Secret ARN, EFS ID
@@ -53,11 +53,20 @@ terraform/
     │   ├── variables.tf
     │   ├── main.tf
     │   └── outputs.tf
-    └── efs/               # 파일 시스템, App Subnet별 Mount Target, NFS 보안 그룹
+    ├── efs/               # 파일 시스템, App Subnet별 Mount Target, NFS 보안 그룹
+    │   ├── versions.tf
+    │   ├── variables.tf
+    │   ├── main.tf
+    │   └── outputs.tf
+    └── cluster-addons/    # 클러스터 내부 컴포넌트용 AWS 권한과 Add-on
         ├── versions.tf
         ├── variables.tf
-        ├── main.tf
-        └── outputs.tf
+        ├── iam.tf         # LBC·EFS CSI 공통 Pod Identity 신뢰 정책
+        ├── lbc.tf         # LBC IAM 정책·역할, Pod Identity 연결
+        ├── efs_csi.tf     # EFS CSI IAM 역할, Add-on(Pod Identity 연결 포함)
+        ├── outputs.tf
+        └── policies/
+            └── aws-load-balancer-controller-v3.7.1.json  # LBC 공식 IAM 정책 (버전 고정)
 ```
 
 <br>
@@ -76,6 +85,45 @@ Plan에서는 리소스 수와 라우팅 대상을 확인합니다. 특히 두 A
 
 <br>
 
+### AWS Load Balancer Controller 설치 (6단계)
+
+`cluster-addons` 모듈을 apply해 IAM 역할과 Pod Identity 연결(`kube-system/aws-load-balancer-controller`)을 먼저 만든 뒤, 컨트롤러 자체는 helm으로 설치합니다. 컨트롤러는 Pod Identity로 AWS 권한을 받으므로 ServiceAccount에 역할 annotation을 달지 않습니다.
+
+먼저 kubeconfig를 설정하고 설치 대상 클러스터를 확인합니다.
+
+```powershell
+$clusterName = terraform -chdir=terraform output -raw eks_cluster_name
+$awsRegion = terraform -chdir=terraform output -raw region
+
+aws eks update-kubeconfig --region $awsRegion --name $clusterName
+kubectl config current-context
+kubectl get nodes
+```
+
+현재 context가 대상 EKS 클러스터를 가리키고 노드가 `Ready`인지 확인한 뒤, 같은 PowerShell 세션에서 Helm 설치를 진행합니다. 
+
+```powershell
+winget install Helm.Helm
+helm repo add eks https://aws.github.io/eks-charts
+helm repo update eks
+
+$vpcId = terraform -chdir=terraform output -raw vpc_id
+helm install aws-load-balancer-controller eks/aws-load-balancer-controller `
+  -n kube-system `
+  --version 3.7.1 `
+  --set clusterName=$clusterName `
+  --set serviceAccount.create=true `
+  --set serviceAccount.name=aws-load-balancer-controller `
+  --set region=$awsRegion `
+  --set vpcId=$vpcId
+```
+
+설치 후 `kubectl get deployment -n kube-system aws-load-balancer-controller`에서 READY가 `2/2`인지 확인합니다. Chart 3.7.1은 컨트롤러 v3.7.1이며, 버전을 올릴 때는 `policies/`의 IAM 정책 파일도 같은 태그로 교체합니다.
+
+> 클러스터를 삭제할 때는 먼저 Ingress/Service로 생성된 ALB·NLB를 지우고(`kubectl delete ingress,svc ...`), 컨트롤러를 제거한 뒤 `terraform destroy`를 실행합니다. 컨트롤러가 만든 로드밸런서는 Terraform 상태에 없어서 VPC 삭제가 실패할 수 있습니다.
+
+<br>
+
 ### Terraform 상태 관리
 
 - 상태 파일과 비밀 값이 포함된 변수 파일은 Git에 커밋하지 않습니다.
@@ -89,3 +137,6 @@ Plan에서는 리소스 수와 라우팅 대상을 확인합니다. 특히 두 A
 
 - [HashiCorp: Terraform S3 Backend](https://developer.hashicorp.com/terraform/language/backend/s3)
 - [HashiCorp: Terraform Dependency Lock File](https://developer.hashicorp.com/terraform/language/files/dependency-lock)
+- [AWS: Install AWS Load Balancer Controller with Helm](https://docs.aws.amazon.com/eks/latest/userguide/lbc-helm.html)
+- [AWS: Use Amazon EFS CSI driver](https://docs.aws.amazon.com/eks/latest/userguide/efs-csi.html)
+- [AWS: EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html)
