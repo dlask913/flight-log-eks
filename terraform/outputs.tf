@@ -41,3 +41,7 @@ output "db_endpoint" {
 output "db_master_user_secret_arn" {
   value = module.database.master_user_secret_arn
 }
+
+output "efs_file_system_id" {
+  value = module.efs.file_system_id
+}

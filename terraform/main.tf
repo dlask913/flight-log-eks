@@ -45,3 +45,12 @@ module "database" {
   engine_version             = var.db_engine_version
   instance_class             = var.db_instance_class
 }
+
+module "efs" {
+  source = "./modules/efs"
+
+  name_prefix                = local.name_prefix
+  vpc_id                     = module.network.vpc_id
+  subnet_ids                 = module.network.app_subnet_ids
+  allowed_security_group_ids = [module.eks.cluster_security_group_id]
+}
