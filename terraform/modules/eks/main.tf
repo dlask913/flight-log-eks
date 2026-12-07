@@ -59,6 +59,7 @@ resource "aws_eks_access_policy_association" "admin" {
 # ---------- Managed node group ----------
 resource "aws_eks_node_group" "this" {
   cluster_name    = aws_eks_cluster.this.name
+  version         = var.cluster_version # 클러스터와 동일한 명시적 Kubernetes 버전 사용
   node_group_name = "${var.cluster_name}-ng"
   node_role_arn   = aws_iam_role.node.arn
   subnet_ids      = var.subnet_ids
