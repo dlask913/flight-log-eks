@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: flight-record-service
+  annotations:
+    alb.ingress.kubernetes.io/healthcheck-path: /actuator/health/readiness # ALB 대상 그룹 헬스 체크
+spec:
+  selector:
+    app: flight-record-service
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

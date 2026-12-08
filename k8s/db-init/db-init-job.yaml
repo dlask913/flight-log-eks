@@ -1,0 +1,45 @@
+# RDS에 서비스별 계정과 DB를 만드는 일회성 Job
+# 필요한 것: Secret rds-master, flight-record-service-db, media-service-db / ConfigMap db-init-sql
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-init
+  namespace: flight-record
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: psql
+          image: public.ecr.aws/docker/library/postgres:18
+          command: ["psql", "-f", "/sql/init-databases.sql"]
+          env:
+            - name: PGHOST
+              valueFrom:
+                secretKeyRef: { name: rds-master, key: host }
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef: { name: rds-master, key: username }
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef: { name: rds-master, key: password }
+            - name: PGDATABASE
+              value: postgres
+            - name: PGSSLMODE
+              value: require
+            - name: FLIGHT_RECORD_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: flight-record-service-db, key: DB_PASSWORD }
+            - name: MEDIA_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: media-service-db, key: DB_PASSWORD }
+          volumeMounts:
+            - name: sql
+              mountPath: /sql
+              readOnly: true
+      volumes:
+        - name: sql
+          configMap:
+            name: db-init-sql

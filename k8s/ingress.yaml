@@ -1,0 +1,46 @@
+# AWS Load Balancer Controller가 이 Ingress로 ALB 하나를 만들고 경로별로 Service에 전달합니다.
+# 규칙 평가 순서: Prefix는 긴 경로부터 (/api/... 가 / 보다 먼저)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: flight-record
+  annotations:
+    alb.ingress.kubernetes.io/load-balancer-name: flight-record-prod-alb
+    alb.ingress.kubernetes.io/scheme: internet-facing # 기본값 internal
+    alb.ingress.kubernetes.io/target-type: ip # 기본값 instance(NodePort 필요). ClusterIP Service의 Pod IP로 바로 전달
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}]'
+    alb.ingress.kubernetes.io/inbound-cidrs: 116.45.96.103/32 # 내 공인 IP만 허용 (앱 인증 미구현). IP가 바뀌면 변경
+    alb.ingress.kubernetes.io/tags: Project=flight-record,Environment=prod,ManagedBy=aws-load-balancer-controller
+spec:
+  ingressClassName: alb
+  rules:
+    - http:
+        paths:
+          - path: /api/photo
+            pathType: Prefix
+            backend:
+              service:
+                name: media-service
+                port:
+                  name: http
+          - path: /api/flight-records
+            pathType: Prefix
+            backend:
+              service:
+                name: flight-record-service
+                port:
+                  name: http
+          - path: /api/guest
+            pathType: Prefix
+            backend:
+              service:
+                name: flight-record-service
+                port:
+                  name: http
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  name: http

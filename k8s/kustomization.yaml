@@ -1,0 +1,22 @@
+# 앱 리소스만 묶습니다. namespace, StorageClass, PVC는 넣지 않습니다. (delete -k로 함께 지워지지 않도록)
+# 배포: kubectl apply -k k8s
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: flight-record
+resources:
+  - backend-config.yaml
+  - frontend/deployment.yaml
+  - frontend/service.yaml
+  - flight-record-service/deployment.yaml
+  - flight-record-service/service.yaml
+  - media-service/deployment.yaml
+  - media-service/service.yaml
+  - ingress.yaml
+# 배포할 이미지 태그는 여기서만 변경합니다.
+images:
+  - name: 452841897831.dkr.ecr.us-west-2.amazonaws.com/flight-record-prod/frontend
+    newTag: e9a3789
+  - name: 452841897831.dkr.ecr.us-west-2.amazonaws.com/flight-record-prod/flight-record-service
+    newTag: e9a3789
+  - name: 452841897831.dkr.ecr.us-west-2.amazonaws.com/flight-record-prod/media-service
+    newTag: e9a3789

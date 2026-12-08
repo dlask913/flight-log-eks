@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: media-service
+  labels:
+    app: media-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: media-service
+  template:
+    metadata:
+      labels:
+        app: media-service
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000 # 이미지 USER, EFS Access Point uid와 같음
+        runAsGroup: 1000
+      containers:
+        - name: media-service
+          image: 452841897831.dkr.ecr.us-west-2.amazonaws.com/flight-record-prod/media-service # 태그는 kustomization.yaml에서 지정
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: backend-config
+            - secretRef:
+                name: media-service-db # DB_URL, DB_USERNAME, DB_PASSWORD (7단계 ②에서 생성)
+          env:
+            - name: MEDIA_STORAGE_ROOT
+              value: /media/images
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 768Mi # JVM 힙 = 75% (약 576Mi). CPU limit은 시작 시 버스트를 위해 두지 않음
+          startupProbe: # 시작(Flyway 마이그레이션 포함)을 최대 3분 대기
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe: # 외부 시스템(DB)에 의존하지 않는 상태만 확인
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: media-files
+              mountPath: /media/images
+      volumes:
+        - name: media-files
+          persistentVolumeClaim:
+            claimName: media-efs # 복제본이 함께 쓰는 EFS (RWX)
