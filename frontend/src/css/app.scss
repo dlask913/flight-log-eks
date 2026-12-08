@@ -114,6 +114,26 @@ a:focus-visible {
   right: 0;
   background: #235e72;
 }
+.header-nav .nav-leave {
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #72808b;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.header-nav .nav-leave:hover,
+.header-nav .nav-leave:focus-visible {
+  color: #235e72;
+}
+.guest-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #233846;
+}
 .guest-button {
   border-left: 1px solid #e6ecef;
   padding: 0 0 0 22px;
@@ -1038,6 +1058,40 @@ a:focus-visible {
   color: #8daab4;
   font-size: 24px;
   margin: 0 12px;
+}
+
+.photo-previews {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.photo-previews figure {
+  position: relative;
+  margin: 0;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #eef2f5;
+}
+.photo-previews img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.photo-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  background: rgba(35, 56, 70, 0.7);
+  color: #fff;
+}
+.success-card p.photo-result {
+  color: #357a68;
+}
+.success-card p.photo-result.failed {
+  color: #a23d35;
 }
 
 @media (min-width: 1440px) {

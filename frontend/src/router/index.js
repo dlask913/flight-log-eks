@@ -36,7 +36,10 @@ export default defineRouter((/* { store, ssrContext } */) => {
   })
 
   Router.beforeEach((to) => {
-    if (to.meta.requiresGuest && !useTravelStore().guest) return { name: 'welcome' }
+    const { guest } = useTravelStore()
+    if (to.meta.requiresGuest && !guest) return { name: 'welcome' }
+    // 이미 시작한 게스트는 시작 화면 대신 기록 작성으로 보냅니다. (나가기 진행 중 제외)
+    if (to.name === 'welcome' && guest && !to.query.leave) return { name: 'new-record' }
   })
 
   return Router

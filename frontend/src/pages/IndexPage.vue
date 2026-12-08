@@ -78,11 +78,11 @@
             no-caps
             class="primary-action full-width"
             label="나의 비행 기록 시작하기"
+            :loading="starting"
           />
           <div class="nickname-note">
             <q-icon name="info_outline" size="18px" /><span
-              >닉네임은 중복해서 사용할 수 없어요.<br />미리보기에서는 이 브라우저의 닉네임만
-              확인해요.</span
+              >이미 있는 닉네임이면 확인 후 기존 기록을 이어서 볼 수 있어요.</span
             >
           </div>
         </q-form>
@@ -98,6 +98,33 @@
         </div>
       </div>
     </section>
+    <q-dialog v-model="confirmResume" persistent aria-labelledby="resume-title">
+      <q-card class="success-card">
+        <div class="success-icon"><q-icon name="person_search" size="30px" /></div>
+        <h2 id="resume-title">이미 사용 중인 닉네임이에요</h2>
+        <p>
+          '{{ pendingNickname }}' 닉네임으로 남긴 비행 기록이 있어요.<br />본인의 기록이 맞나요?
+        </p>
+        <q-btn
+          unelevated
+          color="primary"
+          no-caps
+          class="full-width primary-action q-mt-lg"
+          label="네, 제 기록이에요"
+          :loading="resuming"
+          @click="resumeJourney"
+        />
+        <q-btn
+          flat
+          color="primary"
+          no-caps
+          class="full-width q-mt-sm"
+          label="다른 닉네임 입력하기"
+          :disable="resuming"
+          @click="confirmResume = false"
+        />
+      </q-card>
+    </q-dialog>
   </q-page>
 </template>
 
@@ -107,20 +134,47 @@ import { useRouter } from 'vue-router'
 import { useTravelStore } from '@/stores/travel'
 const router = useRouter()
 const travel = useTravelStore()
-const nickname = ref(travel.guest?.nickname ?? '')
+const nickname = ref('')
 const error = ref('')
+const starting = ref(false)
+const confirmResume = ref(false)
+const pendingNickname = ref('')
+const resuming = ref(false)
 const nicknameRules = [
   (value) => Boolean(value.trim()) || '닉네임을 입력해 주세요.',
   (value) =>
     /^[가-힣a-zA-Z0-9_]{2,12}$/.test(value.trim()) ||
     '한글, 영문, 숫자, 밑줄로 2~12자를 입력해 주세요.',
 ]
-function startJourney() {
+async function startJourney() {
+  if (starting.value) return
+  starting.value = true
   try {
-    travel.startGuest(nickname.value.trim())
+    const value = nickname.value.trim()
+    if ((await travel.startGuest(value)) === 'duplicate') {
+      pendingNickname.value = value
+      confirmResume.value = true
+      return
+    }
     router.push({ name: 'new-record' })
   } catch (cause) {
     error.value = cause.message
+  } finally {
+    starting.value = false
+  }
+}
+async function resumeJourney() {
+  if (resuming.value) return
+  resuming.value = true
+  try {
+    await travel.resumeGuest(pendingNickname.value)
+    confirmResume.value = false
+    router.push({ name: 'new-record' })
+  } catch (cause) {
+    confirmResume.value = false
+    error.value = cause.message
+  } finally {
+    resuming.value = false
   }
 }
 </script>

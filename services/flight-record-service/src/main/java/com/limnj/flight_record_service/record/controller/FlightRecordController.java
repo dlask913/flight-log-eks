@@ -16,7 +16,7 @@ import java.util.List;
 public class FlightRecordController {
     private final FlightRecordService flightRecordService;
 
-    @PostMapping("/")
+    @PostMapping({"", "/"})
     public ResponseEntity<FlightRecordResponseDto> createFlightRecordByGuest(@Valid @RequestBody FlightRecordRequestDto requestDto){
         // todo: guestId만으로 다른 게스트의 기록에 접근 가능
         FlightRecordResponseDto responseDto = flightRecordService.createFlightRecord(requestDto);

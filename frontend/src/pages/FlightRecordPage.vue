@@ -128,6 +128,49 @@
             :rows="4"
           />
         </section>
+        <section class="form-card photo-card">
+          <div class="card-heading">
+            <span class="section-icon"><q-icon name="photo_camera" /></span>
+            <div>
+              <h2>그날의 사진</h2>
+              <p>JPEG·PNG, 한 장 10MB 이하로 최대 3장까지 올릴 수 있어요.</p>
+            </div>
+            <span class="optional-tag">선택</span>
+          </div>
+          <q-file
+            v-model="photos"
+            outlined
+            multiple
+            append
+            accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+            :max-files="MAX_PHOTOS"
+            :max-file-size="MAX_PHOTO_BYTES"
+            :max-total-size="MAX_TOTAL_BYTES"
+            label="사진 선택"
+            aria-label="사진 선택"
+            :error="Boolean(photoError)"
+            :error-message="photoError"
+            @rejected="onPhotoRejected"
+            @update:model-value="photoError = ''"
+          >
+            <template #prepend><q-icon name="add_photo_alternate" /></template>
+          </q-file>
+          <div v-if="photoPreviews.length" class="photo-previews">
+            <figure v-for="(url, index) in photoPreviews" :key="url">
+              <img :src="url" :alt="`선택한 사진 ${index + 1}`" />
+              <q-btn
+                round
+                dense
+                unelevated
+                size="sm"
+                icon="close"
+                class="photo-remove"
+                aria-label="사진 빼기"
+                @click="removePhoto(index)"
+              />
+            </figure>
+          </div>
+        </section>
         <q-banner v-if="saveError" rounded class="error-banner" role="alert"
           ><template #avatar><q-icon name="error_outline" /></template>{{ saveError }}</q-banner
         >
@@ -144,6 +187,14 @@
             :loading="saving"
           />
         </div>
+        <q-linear-progress
+          v-if="uploadProgress !== null"
+          :value="uploadProgress"
+          rounded
+          size="6px"
+          color="primary"
+          aria-label="사진 업로드 진행률"
+        />
       </q-form>
       <aside class="record-sidebar">
         <div class="preview-label">
@@ -163,6 +214,9 @@
         </div>
       </aside>
     </div>
+    <q-banner v-if="listError" rounded class="error-banner q-mt-lg" role="alert"
+      ><template #avatar><q-icon name="error_outline" /></template>{{ listError }}</q-banner
+    >
     <section
       v-if="travel.myRecords.length"
       id="my-records"
@@ -176,7 +230,11 @@
         <span>탑승 날짜 최신순</span>
       </div>
       <div class="saved-list">
-        <article v-for="record in travel.myRecords" :key="record.id" class="saved-record">
+        <article
+          v-for="record in travel.myRecords"
+          :key="record.flightRecordId"
+          class="saved-record"
+        >
           <span class="saved-icon"><q-icon name="flight_takeoff" /></span>
           <div class="saved-route">
             <strong>{{ record.depAirportCode }} <span>—</span> {{ record.arrAirportCode }}</strong
@@ -198,7 +256,10 @@
       <q-card class="success-card"
         ><div class="success-icon"><q-icon name="check" size="30px" /></div>
         <h2 id="success-title">비행의 한 페이지가 완성됐어요!</h2>
-        <p>이 기록은 현재 브라우저에 저장했어요.</p>
+        <p>나의 비행 기록에 저장했어요.</p>
+        <p v-if="photoResult" class="photo-result" :class="{ failed: photoResult.failed }">
+          {{ photoResult.message }}
+        </p>
         <div class="success-route">
           {{ savedRecord?.depAirportCode }} <q-icon name="flight_takeoff" />
           {{ savedRecord?.arrAirportCode }}
@@ -222,7 +283,7 @@
 </template>
 
 <script setup>
-import { nextTick, reactive, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import AirportSelect from '@/components/AirportSelect.vue'
 import BoardingPass from '@/components/BoardingPass.vue'
@@ -233,9 +294,19 @@ const travel = useTravelStore()
 const recordForm = ref(null)
 const form = reactive(emptyForm())
 const saveError = ref('')
+const listError = ref('')
 const saving = ref(false)
 const showSuccess = ref(false)
 const savedRecord = ref(null)
+// 사진 제한은 media-service 설정과 같습니다. (최종 검증은 서버에서 이미지 내용으로 다시 수행)
+const MAX_PHOTOS = 3
+const MAX_PHOTO_BYTES = 10 * 1024 * 1024
+const MAX_TOTAL_BYTES = 31 * 1024 * 1024
+const photos = ref([])
+const photoPreviews = ref([])
+const photoError = ref('')
+const photoResult = ref(null)
+const uploadProgress = ref(null)
 const now = new Date()
 const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 const departureRules = [
@@ -278,13 +349,52 @@ function normalizeFlightNumber(value) {
 function swapAirports() {
   ;[form.depAirportCode, form.arrAirportCode] = [form.arrAirportCode, form.depAirportCode]
 }
+const REJECT_MESSAGES = {
+  accept: 'JPEG 또는 PNG 사진만 올릴 수 있어요.',
+  'max-file-size': '사진 한 장은 10MB 이하여야 해요.',
+  'max-total-size': '사진 전체 크기는 31MB 이하여야 해요.',
+  'max-files': '사진은 최대 3장까지 올릴 수 있어요.',
+}
+function onPhotoRejected(entries) {
+  photoError.value = REJECT_MESSAGES[entries[0]?.failedPropValidation] ?? '올릴 수 없는 사진이에요.'
+}
+function removePhoto(index) {
+  photos.value = photos.value.filter((_, i) => i !== index)
+}
+function revokePreviews() {
+  photoPreviews.value.forEach((url) => URL.revokeObjectURL(url))
+}
+watch(photos, (files) => {
+  revokePreviews()
+  photoPreviews.value = (files ?? []).map((file) => URL.createObjectURL(file))
+})
+onBeforeUnmount(revokePreviews)
+
+async function uploadSelectedPhotos(flightRecordId) {
+  const files = photos.value ?? []
+  if (!files.length) return null
+  uploadProgress.value = 0
+  try {
+    await travel.uploadPhotos(flightRecordId, files, (progress) => {
+      uploadProgress.value = progress
+    })
+    return { failed: false, message: `사진 ${files.length}장도 함께 저장했어요.` }
+  } catch (cause) {
+    // 기록은 이미 저장되었으므로 사진 실패만 알립니다.
+    return { failed: true, message: `기록은 저장했지만 사진을 올리지 못했어요. ${cause.message}` }
+  } finally {
+    uploadProgress.value = null
+  }
+}
 async function submitRecord() {
   if (saving.value) return
   saving.value = true
   saveError.value = ''
   try {
-    savedRecord.value = travel.saveRecord({ ...form, comment: form.comment.trim() })
+    savedRecord.value = await travel.saveRecord({ ...form, comment: form.comment.trim() })
+    photoResult.value = await uploadSelectedPhotos(savedRecord.value.flightRecordId)
     Object.assign(form, emptyForm())
+    photos.value = []
     await nextTick()
     recordForm.value.resetValidation()
     showSuccess.value = true
@@ -302,6 +412,11 @@ async function viewRecords() {
     block: 'start',
   })
 }
+onMounted(() => {
+  travel.loadRecords().catch((cause) => {
+    listError.value = cause.message
+  })
+})
 onBeforeRouteLeave(() => {
   const hasInput =
     form.airlineCode ||
@@ -310,6 +425,7 @@ onBeforeRouteLeave(() => {
     form.arrAirportCode ||
     form.flightDate ||
     form.comment ||
+    photos.value?.length ||
     form.seatClass !== 'ECONOMY'
   return !hasInput || window.confirm('작성 중인 내용이 있어요. 저장하지 않고 이동할까요?')
 })

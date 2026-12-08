@@ -4,6 +4,7 @@ import com.limnj.flight_record_service.guest.dto.GuestRequestDto;
 import com.limnj.flight_record_service.guest.dto.GuestResponseDto;
 import com.limnj.flight_record_service.guest.entity.Guest;
 import com.limnj.flight_record_service.guest.exception.DuplicateNicknameException;
+import com.limnj.flight_record_service.guest.exception.GuestNotFoundException;
 import com.limnj.flight_record_service.guest.repository.GuestRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -21,6 +22,17 @@ public class GuestService {
         }
 
         Guest guest = guestRepository.save(Guest.from(requestDto));
+        return GuestResponseDto.builder()
+                .guestId(guest.getId())
+                .nickname(guest.getNickname())
+                .build();
+    }
+
+    /* 닉네임으로 기존 게스트 조회 */
+    @Transactional(readOnly = true)
+    public GuestResponseDto getGuestByNickname(String nickname) {
+        Guest guest = guestRepository.findByNickname(nickname)
+                .orElseThrow(GuestNotFoundException::new);
         return GuestResponseDto.builder()
                 .guestId(guest.getId())
                 .nickname(guest.getNickname())

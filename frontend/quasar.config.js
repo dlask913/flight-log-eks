@@ -11,7 +11,7 @@ export default defineConfig((/* ctx */) => {
     // app boot file (/src/boot)
     // --> boot files are part of "main.js"
     // https://v2.quasar.dev/quasar-cli-vite/boot-files
-    boot: [],
+    boot: ['axios'],
 
     // https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#css
     css: ['app.scss'],
@@ -75,6 +75,11 @@ export default defineConfig((/* ctx */) => {
       // vueDevtools: true,
       // https: true,
       open: false,
+      // 로컬 개발 시 /api 요청을 각 서비스로 전달합니다. (local 프로필 포트)
+      proxy: {
+        '/api/photo': 'http://localhost:8082',
+        '/api': 'http://localhost:8081',
+      },
     },
 
     // https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#framework

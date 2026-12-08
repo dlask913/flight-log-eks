@@ -9,38 +9,44 @@
         <span class="header-description">나의 비행을 모으는 곳</span>
         <q-space />
         <nav class="header-nav" aria-label="주 메뉴">
-          <router-link to="/" :class="{ active: route.name === 'welcome' }">시작하기</router-link>
-          <router-link to="/records/new" :class="{ active: route.name === 'new-record' }"
-            >기록 작성</router-link
+          <router-link v-if="!travel.guest" to="/" :class="{ active: route.name === 'welcome' }"
+            >시작하기</router-link
           >
+          <template v-else>
+            <router-link to="/records/new" :class="{ active: route.name === 'new-record' }"
+              >기록 작성</router-link
+            >
+            <button type="button" class="nav-leave" @click="leave">나가기</button>
+          </template>
         </nav>
-        <q-btn
-          v-if="travel.guest"
-          flat
-          no-caps
-          class="guest-button"
-          to="/"
-          aria-label="닉네임 변경"
-        >
+        <div v-if="travel.guest" class="guest-button guest-badge">
           <q-avatar size="30px" class="guest-avatar">{{
             travel.guest.nickname.slice(0, 1)
           }}</q-avatar>
           <span class="guest-name">{{ travel.guest.nickname }}</span>
-          <q-icon name="expand_more" size="18px" />
-        </q-btn>
+        </div>
       </q-toolbar>
     </q-header>
     <q-page-container><router-view /></q-page-container>
     <footer class="app-footer">
       <span><strong>skylog.</strong> Every flight, a little story.</span>
-      <span>UI 미리보기 · 입력한 정보는 이 브라우저에만 저장됩니다.</span>
+      <span>게스트 모드 · 이 브라우저에서 시작한 닉네임으로 기록이 이어집니다.</span>
     </footer>
   </q-layout>
 </template>
 
 <script setup>
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useTravelStore } from '@/stores/travel'
 const route = useRoute()
+const router = useRouter()
 const travel = useTravelStore()
+
+// 작성 중 확인 창에서 취소하면 이동하지 않고 게스트도 유지합니다.
+async function leave() {
+  const failure = await router.push({ name: 'welcome', query: { leave: '1' } })
+  if (failure) return
+  travel.leave()
+  router.replace({ name: 'welcome' })
+}
 </script>
