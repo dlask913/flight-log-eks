@@ -35,7 +35,11 @@ class FileStorageServiceTest {
         assertArrayEquals(bytes, Files.readAllBytes(configuredRoot.resolve(result.originalPath())));
         assertEquals("image/png", result.contentType());
         assertEquals(bytes.length, result.fileSize());
-        assertNull(result.thumbnailPath());
+        String name = Path.of(result.originalPath()).getFileName().toString();
+        assertEquals("thumbnails/" + name, result.thumbnailPath());
+        assertTrue(Files.isRegularFile(configuredRoot.resolve(result.thumbnailPath())));
+        assertEquals(configuredRoot.resolve(result.thumbnailPath()), storage.findFile(result.thumbnailPath()));
+        assertNull(storage.findFile("thumbnails/missing.png"));
     }
 
     @Test

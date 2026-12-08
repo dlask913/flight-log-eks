@@ -19,6 +19,20 @@ function readGuest() {
 const byFlightDateDesc = (a, b) =>
   b.flightDate.localeCompare(a.flightDate) || b.flightRecordId - a.flightRecordId
 
+// 비행 기록과 사진은 서비스별 DB에 있으므로 flightRecordId로 묶습니다.
+function attachPhotos(records, photos) {
+  const photosByRecord = new Map()
+  photos.forEach((photo) => {
+    const list = photosByRecord.get(photo.flightRecordId) ?? []
+    list.push(photo)
+    photosByRecord.set(photo.flightRecordId, list)
+  })
+  return records.map((record) => ({
+    ...record,
+    photos: photosByRecord.get(record.flightRecordId) ?? [],
+  }))
+}
+
 export const useTravelStore = defineStore('travel', {
   state: () => ({ guest: readGuest(), records: [] }),
   getters: {
@@ -55,16 +69,31 @@ export const useTravelStore = defineStore('travel', {
     },
     async loadRecords() {
       if (!this.guest) return
-      this.records = await flightRecordApi.listByGuest(this.guest.guestId)
+      const { guestId } = this.guest
+      const [records, photos] = await Promise.all([
+        flightRecordApi.listByGuest(guestId),
+        // 사진을 불러오지 못해도 기록은 보여줍니다.
+        photoApi.listByGuest(guestId).catch(() => []),
+      ])
+      this.records = attachPhotos(records, photos)
     },
     async saveRecord(fields) {
       if (!this.guest) throw new Error('먼저 닉네임을 입력해 주세요.')
       const record = await flightRecordApi.create({ ...fields, guestId: this.guest.guestId })
-      this.records = [record, ...this.records].sort(byFlightDateDesc)
+      this.records = [{ ...record, photos: [] }, ...this.records].sort(byFlightDateDesc)
       return record
     },
-    uploadPhotos(flightRecordId, files, onProgress) {
-      return photoApi.upload({ guestId: this.guest.guestId, flightRecordId, files, onProgress })
+    // 업로드한 사진을 해당 기록에 바로 붙여 목록에 표시합니다.
+    async uploadPhotos(flightRecordId, files, onProgress) {
+      const photos = await photoApi.upload({
+        guestId: this.guest.guestId,
+        flightRecordId,
+        files,
+        onProgress,
+      })
+      const record = this.records.find((entry) => entry.flightRecordId === flightRecordId)
+      if (record) record.photos = photos
+      return photos
     },
   },
 })

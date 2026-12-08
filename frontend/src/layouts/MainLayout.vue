@@ -30,7 +30,7 @@
     <q-page-container><router-view /></q-page-container>
     <footer class="app-footer">
       <span><strong>skylog.</strong> Every flight, a little story.</span>
-      <span>게스트 모드 · 이 브라우저에서 시작한 닉네임으로 기록이 이어집니다.</span>
+      <span>게스트 모드</span>
     </footer>
   </q-layout>
 </template>

@@ -3,6 +3,9 @@ package com.limnj.media.storage;
 import com.limnj.media.exception.StorageException;
 import com.limnj.media.photo.dto.StoredPhotoDto;
 import com.limnj.media.photo.exception.InvalidUploadException;
+import net.coobird.thumbnailator.Thumbnails;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -19,8 +22,10 @@ import java.util.UUID;
 
 @Service
 public class FileStorageService {
+    private static final Logger log = LoggerFactory.getLogger(FileStorageService.class);
     private static final int MAX_FILE_BYTES = 10 * 1024 * 1024;
     private static final long MAX_IMAGE_PIXELS = 25_000_000;
+    private static final int THUMBNAIL_SIZE = 400; // 긴 변 기준, 비율 유지
     private final Path rootPath;
 
     public FileStorageService(@Value("${media.storage.root-path}") String rootPath) {
@@ -39,14 +44,16 @@ public class FileStorageService {
         try {
             String format = validateImage(file);
             String extension = format.equals("jpeg") ? "jpg" : "png";
-            String relativePath = "originals/" + UUID.randomUUID() + "." + extension;
+            String name = UUID.randomUUID().toString();
+            String relativePath = "originals/" + name + "." + extension;
             Path target = resolve(relativePath);
             Files.createDirectories(target.getParent());
             createdFile = Files.createFile(target); // 같은 경로에 파일이 이미 있으면 생성 단계에서 실패
             file.transferTo(target.toFile());
+            String thumbnailPath = createThumbnail(target, name, extension);
 
             return new StoredPhotoDto(originalName(file.getOriginalFilename()), relativePath,
-                    null, "image/" + format, Files.size(target));
+                    thumbnailPath, "image/" + format, Files.size(target));
         } catch (IOException | IllegalStateException e) {
             StorageException failure = new StorageException("파일 업로드에 실패했습니다.", e);
             if (createdFile != null) { // 업로드 실패 시, 빈 파일이나 일부만 저장된 파일을 지우는 상황
@@ -57,6 +64,39 @@ public class FileStorageService {
                 }
             }
             throw failure;
+        }
+    }
+
+    // 저장된 파일의 절대 경로를 반환, 없으면 null 반환
+    public Path findFile(String relativePath) {
+        if (relativePath == null || relativePath.isBlank()) {
+            return null;
+        }
+        Path path = resolve(relativePath);
+        return Files.isRegularFile(path) ? path : null;
+    }
+
+    // 원본을 저장한 뒤 호출합니다. 실패해도 업로드는 성공시키고 썸네일 없이 원본만 사용합니다.
+    // 원본과 같은 형식으로 만들어 투명 PNG를 JPEG로 바꿀 때의 색 문제를 피합니다.
+    private String createThumbnail(Path original, String name, String extension) {
+        String relativePath = "thumbnails/" + name + "." + extension;
+        Path target = resolve(relativePath);
+        try {
+            Files.createDirectories(target.getParent());
+            Thumbnails.of(original.toFile())
+                    .size(THUMBNAIL_SIZE, THUMBNAIL_SIZE)
+                    .useExifOrientation(true) // 휴대폰 사진의 회전 정보 반영
+                    .outputFormat(extension)
+                    .toFile(target.toFile());
+            return relativePath;
+        } catch (IOException | RuntimeException e) {
+            log.warn("썸네일 생성에 실패해 원본만 저장합니다: {}", original.getFileName(), e);
+            try {
+                Files.deleteIfExists(target);
+            } catch (IOException cleanupFailure) {
+                log.warn("실패한 썸네일 파일을 지우지 못했습니다: {}", target.getFileName(), cleanupFailure);
+            }
+            return null;
         }
     }
 

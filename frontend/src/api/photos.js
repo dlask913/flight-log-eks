@@ -3,6 +3,7 @@ import { api } from '@/boot/axios'
 // 메타데이터와 파일 순서를 맞춰 multipart로 전송합니다.
 // Content-Type은 브라우저가 multipart boundary와 함께 설정합니다.
 export const photoApi = {
+  listByGuest: (guestId) => api.get('/photo', { params: { guestId } }).then((res) => res.data),
   upload: ({ guestId, flightRecordId, files, onProgress }) => {
     const form = new FormData()
     const metadata = {

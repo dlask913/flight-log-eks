@@ -1,6 +1,7 @@
 package com.limnj.media.exception;
 
 import com.limnj.media.photo.exception.InvalidUploadException;
+import com.limnj.media.photo.exception.PhotoNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -16,6 +17,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleInvalidUpload(InvalidUploadException exception) {
         return ResponseEntity.badRequest()
                 .body(new ApiErrorResponse("INVALID_UPLOAD", exception.getMessage()));
+    }
+
+    @ExceptionHandler(PhotoNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handlePhotoNotFound(PhotoNotFoundException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiErrorResponse("PHOTO_NOT_FOUND", exception.getMessage()));
     }
 
     @ExceptionHandler(StorageException.class)

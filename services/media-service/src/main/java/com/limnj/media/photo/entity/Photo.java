@@ -31,6 +31,7 @@ public class Photo {
         photo.guestId = requestDto.getGuestId();
         photo.originName = storedPhotoDto.originalName();
         photo.originPath = storedPhotoDto.originalPath();
+        photo.thumbnailPath = storedPhotoDto.thumbnailPath();
         photo.contentType = storedPhotoDto.contentType();
         photo.fileSize = storedPhotoDto.fileSize();
         photo.status = "READY";

@@ -249,6 +249,22 @@
             >
           </div>
           <p v-if="record.comment" class="saved-comment">{{ record.comment }}</p>
+          <div v-if="record.photos?.length" class="saved-photos">
+            <a
+              v-for="photo in record.photos"
+              :key="photo.photoId"
+              :href="photo.imageUrl"
+              target="_blank"
+              rel="noopener"
+              aria-label="원본 사진 새 탭에서 보기"
+            >
+              <img
+                :src="photo.thumbnailUrl ?? photo.imageUrl"
+                :alt="`${record.depAirportCode}–${record.arrAirportCode} 사진 ${photo.sortOrder + 1}`"
+                loading="lazy"
+              />
+            </a>
+          </div>
         </article>
       </div>
     </section>
