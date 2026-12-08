@@ -13,7 +13,7 @@
 | 5 | RDS·EFS | `database`, `efs` | DB Subnet Group, RDS Single-AZ 1개, EFS와 App Subnet별 Mount Target 생성, 보안 그룹은 EKS 노드에서 오는 DB 포트·NFS(2049) 접근만 허용 |
 | 6 | 클러스터 내부 구성 | `cluster-addons` + helm | LBC·EFS CSI Driver용 IAM 역할과 Pod Identity 연결, EFS CSI Driver Add-on은 Terraform으로, AWS Load Balancer Controller는 helm으로 설치 |
 | 7 | 애플리케이션 배포 | - | 서비스별 DB·계정과 스키마 준비, 이미지 빌드 및 ECR Push, Deployment·Service·Ingress 및 Media 공유 PVC 배포 |
-| 8 | 배포 자동화 | `github-actions` + workflow | GitHub OIDC 배포 역할(ECR Push, 앱 네임스페이스 Edit), main push 시 이미지 빌드·Push와 `kubectl apply -k` |
+| 8 | 이미지 빌드 자동화 | `github-actions` + workflow | GitHub OIDC CI 역할(ECR Push), main push 시 이미지 빌드·Push와 `newTag` 커밋, 배포는 로컬에서 `kubectl apply -k` |
 
 > RDS·EFS 보안 그룹은 허용할 출발지로 EKS 보안 그룹을 참조하므로 EKS 다음 단계에 작성합니다. 고객 관리형 KMS 키(`kms` 모듈)는 선택 사항이며, 기본적으로 AWS 관리형 키로 암호화합니다.
 
@@ -68,7 +68,7 @@ terraform/
     │   ├── outputs.tf
     │   └── policies/
     │       └── aws-load-balancer-controller-v3.7.1.json  # LBC 공식 IAM 정책 (버전 고정)
-    └── github-actions/    # GitHub OIDC 배포 역할, EKS Access Entry
+    └── github-actions/    # GitHub OIDC CI 역할 (ECR Push)
         ├── versions.tf
         ├── variables.tf
         ├── main.tf
@@ -305,30 +305,52 @@ ADDRESS가 나오면 `http://<ADDRESS>`로 접속합니다. DNS 전파에 1~2분
 
 <br>
 
-### GitHub Actions 배포 자동화 (8단계)
+### 이미지 빌드 자동화와 배포 (8단계)
 
-`main`에 `frontend/`, `services/`, `k8s/` 변경이 push되면 `.github/workflows/deploy.yml`이 이미지 빌드·Push와 배포를 실행합니다. Actions 탭에서 수동 실행(`workflow_dispatch`)도 가능합니다.
+`main`에 `frontend/` 또는 `services/` 변경이 push되면 `.github/workflows/deploy.yml`이 이미지를 빌드해 ECR에 Push하고, `k8s/kustomization.yaml`의 `newTag`를 새 태그로 바꿔 커밋합니다. EKS API는 내 공인 IP에서만 접근할 수 있으므로 GitHub 호스팅 러너는 클러스터에 접근하지 않으며, 배포(`kubectl apply -k`)는 로컬에서 실행합니다. Actions 탭에서 수동 실행(`workflow_dispatch`)도 가능합니다.
 
 | 구성 | 내용 |
 | --- | --- |
-| 배포 역할 `flight-record-prod-github-actions` | 계정의 기존 GitHub OIDC Provider를 신뢰하고, 이 리포지토리의 `main` 브랜치만 AssumeRole 허용 (PR·포크 불가) |
-| 역할 권한 | `flight-record-prod/*` ECR Push, `eks:DescribeCluster` |
-| EKS Access Entry | `AmazonEKSEditPolicy`를 `flight-record` 네임스페이스 범위로 연결 |
+| CI 역할 `flight-record-prod-github-actions` | 계정의 기존 GitHub OIDC Provider를 신뢰하고, 이 리포지토리의 `main` 브랜치만 AssumeRole 허용 (PR·포크 불가) |
+| 역할 권한 | `flight-record-prod/*` ECR Push만 허용 (클러스터 접근 권한 없음) |
 | `build` job | 서비스 3개를 병렬 빌드, 태그는 커밋 해시 앞 7자리, ECR에 같은 태그가 있으면 건너뜀 (IMMUTABLE, 재실행 대비) |
-| `deploy` job | 러너 안에서 `kustomize edit set image`로 태그 변경 후 `kubectl apply -k k8s`, 롤아웃 완료까지 대기 |
+| `update-tag` job | `newTag` 3개를 새 태그로 바꿔 `github-actions[bot]` 이름으로 커밋·push |
 
 - OIDC sub는 리포지토리 설정에 따라 ID가 포함된 형식(`repo:<owner>@<id>/<repo>@<id>:ref:refs/heads/main`)이며, `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`로 확인합니다.
-- 변경된 태그는 커밋하지 않으므로 `k8s/kustomization.yaml`의 `newTag`는 수동 배포용 값으로 남습니다. 실제 배포된 태그는 `kubectl get deploy -n flight-record -o wide`로 확인합니다.
-- `apply -k`에 Ingress가 포함되어 있으므로, Ingress를 내려둔 상태에서 실행하면 ALB가 다시 생성됩니다.
+- 기본 `GITHUB_TOKEN`으로 push한 커밋은 다른 workflow를 실행하지 않으므로 태그 커밋이 다시 빌드를 일으키지 않습니다. 트리거에서 `k8s/`를 제외해 매니페스트만 바꾼 경우에도 이미지를 다시 빌드하지 않습니다.
+- 서비스 하나만 바뀌어도 세 이미지를 같은 커밋 해시로 다시 빌드해 태그를 하나로 맞춥니다.
+
+**최초 1회: CI 역할 생성**
+
+새 모듈을 추가했으므로 `init` 후 적용합니다. plan에는 IAM 역할과 역할 정책 2개가 추가되어야 합니다.
 
 ```powershell
 cd terraform
+terraform init
 terraform plan
 terraform apply
 terraform output github_actions_role_arn   # workflow의 AWS_ROLE_ARN과 같은지 확인
 ```
 
-이후 workflow를 커밋해 `main`에 push하고, Actions 탭에서 `deploy` 실행 결과를 확인합니다.
+**배포할 때마다**
+
+1. 코드를 커밋해 `main`에 push합니다.
+2. Actions 탭에서 `build-and-update-tag`가 성공했는지 확인합니다.
+3. 태그 커밋을 받아 로컬에서 배포합니다.
+
+```powershell
+git pull
+Select-String -Path k8s/kustomization.yaml -Pattern newTag   # 새 태그 확인
+kubectl apply -k k8s
+kubectl rollout status deployment/frontend -n flight-record
+kubectl rollout status deployment/flight-record-service -n flight-record
+kubectl rollout status deployment/media-service -n flight-record
+kubectl get deploy -n flight-record -o wide   # IMAGES 열의 태그 확인
+```
+
+- CI가 `main`에 커밋을 추가하므로 로컬에서 push하기 전에 `git pull`을 먼저 실행합니다.
+- `apply -k`에 Ingress가 포함되어 있으므로, Ingress를 내려둔 상태에서 실행하면 ALB가 다시 생성됩니다.
+- Deployment의 `replicas: 2`가 적용되므로 0으로 줄여둔 Pod도 다시 실행됩니다.
 
 > 학습용 설정: 역할 ARN과 계정 ID를 workflow에 직접 적고, Terraform 상태는 로컬에서 관리합니다.
 
@@ -355,4 +377,3 @@ terraform output github_actions_role_arn   # workflow의 AWS_ROLE_ARN과 같은�
 - [Spring Boot: Dockerfiles](https://docs.spring.io/spring-boot/reference/packaging/container-images/dockerfiles.html)
 - [Amazon EFS CSI Driver: StorageClass Parameters](https://github.com/kubernetes-sigs/aws-efs-csi-driver/blob/master/docs/parameters.md)
 - [GitHub: Configuring OpenID Connect in Amazon Web Services](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
-- [AWS: Grant IAM users access to Kubernetes with EKS access entries](https://docs.aws.amazon.com/eks/latest/userguide/access-entries.html)
