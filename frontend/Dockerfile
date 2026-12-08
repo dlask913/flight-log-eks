@@ -7,7 +7,8 @@ COPY . .
 RUN --mount=type=cache,target=/root/.npm npm ci && npm run build
 
 # 2) 실행: 정적 파일만 nginx로 서빙 (root가 아닌 사용자, 8080 포트)
-#    라우터가 hash 모드라 SPA 대체(try_files) 설정은 필요 없습니다.
+#    history 모드의 URL 직접 접속·새로고침을 위해 SPA fallback을 적용합니다.
 FROM nginxinc/nginx-unprivileged:stable-alpine
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist/spa /usr/share/nginx/html
 EXPOSE 8080
