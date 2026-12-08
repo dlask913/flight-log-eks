@@ -169,3 +169,9 @@ variable "db_instance_class" {
   default     = "db.t4g.micro"
   nullable    = false
 }
+
+variable "github_oidc_subject" {
+  description = "배포 Role을 사용할 GitHub 리포지토리·브랜치 (OIDC sub)"
+  type        = string
+  default     = "repo:dlask913@79985588/flight-log-eks@1484357180:ref:refs/heads/main"
+}

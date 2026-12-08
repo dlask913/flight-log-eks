@@ -45,3 +45,7 @@ output "db_master_user_secret_arn" {
 output "efs_file_system_id" {
   value = module.efs.file_system_id
 }
+
+output "github_actions_role_arn" {
+  value = module.github_actions.role_arn
+}

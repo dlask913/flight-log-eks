@@ -64,3 +64,11 @@ module "cluster_addons" {
   # 처음부터 apply할 때 노드 그룹이 준비된 뒤 Add-on을 만들도록
   depends_on = [module.eks]
 }
+
+module "github_actions" {
+  source = "./modules/github-actions"
+
+  name_prefix         = local.name_prefix
+  ecr_repository_arns = values(module.ecr.repository_arns)
+  github_oidc_subject = var.github_oidc_subject
+}
