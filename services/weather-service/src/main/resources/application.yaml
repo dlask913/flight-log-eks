@@ -1,0 +1,16 @@
+spring:
+  application:
+    name: weather-service
+  profiles:
+    default: local
+  cache:
+    type: caffeine
+    cache-names: dailyWeather
+    caffeine:
+      spec: maximumSize=10000,expireAfterWrite=7d # 지난 날짜의 날씨는 바뀌지 않음
+
+weather:
+  open-meteo:
+    base-url: https://archive-api.open-meteo.com
+    connect-timeout: 2s
+    read-timeout: 3s
