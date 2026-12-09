@@ -29,4 +29,12 @@ public class FlightRecordController {
         List<FlightRecordResponseDto> responeList = flightRecordService.getFlightRecordsByGuestId(guestId);
         return ResponseEntity.ok().body(responeList);
     }
+
+    @DeleteMapping("/{flightRecordId}")
+    public ResponseEntity<Void> deleteFlightRecord(@PathVariable("flightRecordId") Long flightRecordId,
+                                                   @RequestParam("guestId") Long guestId) {
+        // todo: guestId는 클라이언트가 보내는 값이라 위조 가능 (인증 필요)
+        flightRecordService.deleteFlightRecord(flightRecordId, guestId);
+        return ResponseEntity.noContent().build();
+    }
 }

@@ -6,3 +6,5 @@ spring:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+media:
+  base-url: ${MEDIA_BASE_URL:http://media-service} # 같은 namespace의 Service 이름

@@ -1,5 +1,6 @@
 package com.limnj.media.photo.service;
 
+import com.limnj.media.exception.StorageException;
 import com.limnj.media.photo.dto.PhotoRequestDto;
 import com.limnj.media.photo.dto.PhotoUploadRequestDto;
 import com.limnj.media.photo.dto.StoredPhotoDto;
@@ -69,6 +70,50 @@ class PhotoServiceTest {
         assertThrows(InvalidUploadException.class, () -> service.createPhotos(
                 new PhotoUploadRequestDto(null), List.of(new MockMultipartFile("imageFiles", new byte[]{1}))));
         verifyNoInteractions(storage, repository);
+    }
+
+    @Test
+    void deletesPhotoRowsAndTheirFilesOfRecord() {
+        var withThumbnail = Photo.from(metadata(10L, 0), new StoredPhotoDto(
+                "one.png", "originals/one.png", "thumbnails/one.png", "image/png", 100));
+        var withoutThumbnail = Photo.from(metadata(10L, 1), new StoredPhotoDto(
+                "two.jpg", "originals/two.jpg", null, "image/jpeg", 200));
+        var photos = List.of(withThumbnail, withoutThumbnail);
+        when(repository.findByFlightRecordIdAndGuestId(10L, 1L)).thenReturn(photos);
+
+        service.deletePhotosOfRecord(10L, 1L);
+
+        var order = inOrder(repository, storage);
+        order.verify(repository).deleteAll(photos);
+        order.verify(repository).flush();
+        order.verify(storage).deleteFile("originals/one.png");
+        order.verify(storage).deleteFile("thumbnails/one.png");
+        order.verify(storage).deleteFile("originals/two.jpg");
+        verifyNoMoreInteractions(storage);
+    }
+
+    @Test
+    void keepsDeletingWhenAFileCannotBeRemoved() {
+        var first = Photo.from(metadata(10L, 0), new StoredPhotoDto(
+                "one.png", "originals/one.png", null, "image/png", 100));
+        var second = Photo.from(metadata(10L, 1), new StoredPhotoDto(
+                "two.png", "originals/two.png", null, "image/png", 100));
+        when(repository.findByFlightRecordIdAndGuestId(10L, 1L)).thenReturn(List.of(first, second));
+        doThrow(new StorageException("파일 삭제에 실패했습니다.", new java.io.IOException()))
+                .when(storage).deleteFile("originals/one.png");
+
+        assertDoesNotThrow(() -> service.deletePhotosOfRecord(10L, 1L));
+        verify(storage).deleteFile("originals/two.png");
+    }
+
+    @Test
+    void doesNothingWhenRecordHasNoPhotos() {
+        when(repository.findByFlightRecordIdAndGuestId(10L, 1L)).thenReturn(List.of());
+
+        service.deletePhotosOfRecord(10L, 1L);
+
+        verify(repository, never()).deleteAll(any());
+        verifyNoInteractions(storage);
     }
 
     private PhotoRequestDto metadata(Long recordId, int order) {

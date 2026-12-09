@@ -9,4 +9,6 @@ import java.util.List;
 @Repository
 public interface PhotoRepository extends JpaRepository<Photo, Long> {
     List<Photo> findByGuestIdOrderByFlightRecordIdAscSortOrderAsc(Long guestId);
+
+    List<Photo> findByFlightRecordIdAndGuestId(Long flightRecordId, Long guestId);
 }

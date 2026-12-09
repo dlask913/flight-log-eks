@@ -98,6 +98,15 @@ export const useTravelStore = defineStore('travel', {
       this.loadWeathers([record])
       return record
     },
+    async deleteRecord(flightRecordId) {
+      try {
+        await flightRecordApi.remove(flightRecordId, this.guest.guestId)
+      } catch (error) {
+        // 이미 삭제된 기록이면 목록에서만 빼고 성공으로 처리합니다.
+        if (error.code !== 'FLIGHT_RECORD_NOT_FOUND') throw error
+      }
+      this.records = this.records.filter((record) => record.flightRecordId !== flightRecordId)
+    },
     // 날씨는 부가 정보라 실패해도 기록 표시에는 영향을 주지 않습니다.
     // 지난 날짜만, 이미 받은 조합은 다시 묻지 않습니다.
     async loadWeathers(records) {

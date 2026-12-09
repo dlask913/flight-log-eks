@@ -5,4 +5,4 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/flight_record_db}
     username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD}
+    password: ${DB_PASSWORD:postgres}

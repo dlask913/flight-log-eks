@@ -276,6 +276,18 @@
               />
             </a>
           </div>
+          <div class="saved-actions">
+            <q-btn
+              flat
+              dense
+              no-caps
+              size="sm"
+              icon="delete_outline"
+              label="삭제"
+              :aria-label="`${record.depAirportCode}–${record.arrAirportCode} ${record.flightDate} 기록 삭제`"
+              @click="askDelete(record)"
+            />
+          </div>
         </article>
       </div>
       <p v-if="hasWeather" class="weather-credit">
@@ -309,6 +321,36 @@
           class="full-width q-mt-sm"
           label="다른 비행도 기록하기"
           @click="showSuccess = false"
+      /></q-card>
+    </q-dialog>
+    <q-dialog v-model="showDelete" :persistent="deleting" aria-labelledby="delete-title">
+      <q-card class="success-card"
+        ><div class="success-icon delete-icon"><q-icon name="delete_outline" size="30px" /></div>
+        <h2 id="delete-title">이 비행 기록을 삭제할까요?</h2>
+        <p class="delete-summary">
+          {{ deleteTarget?.depAirportCode }} → {{ deleteTarget?.arrAirportCode }} ·
+          {{ deleteTarget?.flightDate.replaceAll('-', '.') }}
+        </p>
+        <p v-if="deleteTarget?.photos?.length">
+          연결된 사진 {{ deleteTarget.photos.length }}장도 함께 삭제돼요.
+        </p>
+        <p>삭제한 기록은 되돌릴 수 없어요.</p>
+        <p v-if="deleteError" class="photo-result failed" role="alert">{{ deleteError }}</p>
+        <q-btn
+          unelevated
+          color="negative"
+          no-caps
+          class="full-width primary-action q-mt-lg"
+          label="삭제"
+          :loading="deleting"
+          @click="confirmDelete" /><q-btn
+          flat
+          color="primary"
+          no-caps
+          class="full-width q-mt-sm"
+          label="취소"
+          :disable="deleting"
+          @click="showDelete = false"
       /></q-card>
     </q-dialog>
   </q-page>
@@ -458,6 +500,29 @@ async function submitRecord() {
     saveError.value = cause.message
   } finally {
     saving.value = false
+  }
+}
+// 삭제 확인 창: 닫혀도 대상은 남겨 두어 닫히는 동안 내용이 비지 않게 합니다.
+const showDelete = ref(false)
+const deleteTarget = ref(null)
+const deleting = ref(false)
+const deleteError = ref('')
+function askDelete(record) {
+  deleteTarget.value = record
+  deleteError.value = ''
+  showDelete.value = true
+}
+async function confirmDelete() {
+  if (deleting.value) return
+  deleting.value = true
+  deleteError.value = ''
+  try {
+    await travel.deleteRecord(deleteTarget.value.flightRecordId)
+    showDelete.value = false
+  } catch (cause) {
+    deleteError.value = cause.message
+  } finally {
+    deleting.value = false
   }
 }
 async function viewRecords() {

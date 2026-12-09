@@ -6,6 +6,9 @@ const api = axios.create({ baseURL: '/api', timeout: 10000 })
 
 const ERROR_MESSAGES = {
   GUEST_NOT_FOUND: '이 닉네임으로 남긴 기록을 찾지 못했어요. 다시 입력해 주세요.',
+  FLIGHT_RECORD_NOT_FOUND: '이미 삭제되었거나 찾을 수 없는 기록이에요.',
+  PHOTO_CLEANUP_FAILED:
+    '사진을 정리하지 못해 기록을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.',
 }
 
 // 백엔드 오류 응답({ code, message })을 화면에 보여줄 메시지로 바꿉니다.
