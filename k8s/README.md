@@ -18,9 +18,11 @@ flowchart TB
             FS["🔀 Service: frontend<br/>ClusterIP :80 → :8080"]
             BS["🔀 Service: flight-record-service<br/>ClusterIP :80 → :8080"]
             MS["🔀 Service: media-service<br/>ClusterIP :80 → :8080"]
+            WS["🔀 Service: weather-service<br/>ClusterIP :80 → :8080"]
             FP["📦 Deployment: frontend<br/>Nginx · Vue SPA<br/>Pod × 2"]
             BP["📦 Deployment: flight-record-service<br/>Spring Boot<br/>Pod × 2"]
             MP["📦 Deployment: media-service<br/>Spring Boot<br/>Pod × 2"]
+            WP["📦 Deployment: weather-service<br/>Spring Boot · Caffeine<br/>Pod × 2 · DB 없음"]
             PVC["💾 PVC: media-efs<br/>ReadWriteMany<br/>/media/images에 마운트"]
         end
         SC["🗂️ StorageClass: efs-sc<br/>EFS CSI 동적 프로비저닝"]
@@ -31,17 +33,24 @@ flowchart TB
         MDB[("🗄️ media_db<br/>media_app")]
     end
     EFS[("🖼️ Amazon EFS<br/>Access Point · 공유 사진 파일")]
+    NAT["🌐 공유 NAT Gateway → IGW"]
+    WEATHER["🌤️ Open-Meteo<br/>Historical Weather API"]
     USER --> ALB
     ING -. "Load Balancer Controller가 반영" .-> ALB
     ING -. "/ 대상" .-> FS
     ING -. "/api/flight-records · /api/guest 대상" .-> BS
     ING -. "/api/photo 대상" .-> MS
+    ING -. "/api/weather 대상" .-> WS
     FS -. "Pod 선택" .-> FP
     BS -. "Pod 선택" .-> BP
     MS -. "Pod 선택" .-> MP
+    WS -. "Pod 선택" .-> WP
     ALB -->|"/"| FP
     ALB -->|"/api/flight-records · /api/guest"| BP
     ALB -->|"/api/photo"| MP
+    ALB -->|"/api/weather"| WP
+    WP -->|"캐시 미적중 시 HTTPS"| NAT
+    NAT --> WEATHER
     BP -->|"PostgreSQL :5432"| FDB
     MP -->|"PostgreSQL :5432"| MDB
     MP --- PVC
@@ -51,9 +60,9 @@ flowchart TB
     classDef app fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
     classDef storage fill:#dcfce7,stroke:#16a34a,color:#14532d
     classDef routing fill:#fff7ed,stroke:#ea580c,color:#7c2d12
-    class FP,BP,MP app
+    class FP,BP,MP,WP app
     class PVC,PV,SC,EFS,FDB,MDB storage
-    class ALB,ING,FS,BS,MS routing
+    class ALB,ING,FS,BS,MS,WS,NAT routing
 ```
 
 #### 설정 주입과 DB 초기화
@@ -66,11 +75,13 @@ flowchart LR
         MSECRET["🔐 Secret: media-service-db<br/>DB_URL · DB_USERNAME · DB_PASSWORD"]
         FLIGHT["📦 flight-record-service<br/>Pod × 2"]
         MEDIA["📦 media-service<br/>Pod × 2"]
+        WEATHER["📦 weather-service<br/>Pod × 2 · DB Secret 없음"]
         MASTER["🔑 임시 Secret: rds-master"]
         SQL["⚙️ ConfigMap: db-init-sql<br/>init-databases.sql"]
         JOB["🛠️ 일회성 Job: db-init<br/>psql Pod"]
         CONFIG -. "환경변수" .-> FLIGHT
         CONFIG -. "환경변수" .-> MEDIA
+        CONFIG -. "환경변수" .-> WEATHER
         FSECRET -. "환경변수" .-> FLIGHT
         MSECRET -. "환경변수" .-> MEDIA
         MASTER -. "마스터 접속 정보" .-> JOB
@@ -86,7 +97,7 @@ flowchart LR
 
 | 구분 | 리소스 |
 | --- | --- |
-| `kubectl apply -k k8s` | `backend-config`, Deployment 3개, Service 3개, Ingress |
+| `kubectl apply -k k8s` | `backend-config`, Deployment 4개, Service 4개, Ingress |
 | 별도 YAML 적용 | Namespace, StorageClass, Media PVC, DB 초기화 Job |
 | 배포 문서의 명령으로 생성 | 서비스별 DB Secret, 임시 `rds-master` Secret, `db-init-sql` ConfigMap |
 | 동적 생성 | EFS PV·Access Point, ALB 및 관련 AWS 리소스 |

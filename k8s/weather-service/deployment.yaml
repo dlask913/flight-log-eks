@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: weather-service
+  labels:
+    app: weather-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: weather-service
+  template:
+    metadata:
+      labels:
+        app: weather-service
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000 # 이미지 USER와 같음
+        runAsGroup: 1000
+      containers:
+        - name: weather-service
+          image: 452841897831.dkr.ecr.us-west-2.amazonaws.com/flight-record-prod/weather-service # 태그는 kustomization.yaml에서 지정
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: backend-config # DB를 쓰지 않아 Secret은 없음. Open-Meteo 주소는 application.yaml 기본값 사용
+          resources:
+            requests:
+              cpu: 250m
+              memory: 384Mi
+            limits:
+              memory: 512Mi # JVM 힙 = 75% (약 384Mi). DB·JPA가 없어 다른 백엔드보다 작게 설정
+          startupProbe: # DB 마이그레이션이 없어 최대 2분 대기
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+          readinessProbe: # 외부 API(Open-Meteo) 상태와 상관없이 판단 (실패는 응답에서 available:false로 처리)
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false

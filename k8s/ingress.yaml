@@ -37,6 +37,13 @@ spec:
                 name: flight-record-service
                 port:
                   name: http
+          - path: /api/weather
+            pathType: Prefix
+            backend:
+              service:
+                name: weather-service
+                port:
+                  name: http
           - path: /
             pathType: Prefix
             backend:

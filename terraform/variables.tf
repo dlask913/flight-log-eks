@@ -78,7 +78,7 @@ variable "db_subnet_cidrs" {
 variable "ecr_repository_names" {
   description = "ECR 저장소 이름 (배포 단위)"
   type        = list(string)
-  default     = ["frontend", "flight-record-service", "media-service"]
+  default     = ["frontend", "flight-record-service", "media-service", "weather-service"]
   nullable    = false
 }
 
