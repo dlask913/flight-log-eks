@@ -982,11 +982,25 @@ a:focus-visible {
   border-radius: 50%;
   font-size: 24px;
 }
-.saved-route,
 .saved-meta {
   display: flex;
   flex-direction: column;
   gap: 5px;
+}
+/* 경로 옆에 날씨, 그 아래 도시 */
+.saved-route {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  align-items: center;
+  gap: 5px 12px;
+}
+.saved-route > span {
+  grid-column: 1; /* 날씨가 없어도 도시는 경로 아래에 */
+}
+.saved-route > .saved-weather {
+  grid-column: 2;
+  grid-row: 1;
 }
 .saved-route strong {
   font-size: 20px;
@@ -1008,6 +1022,24 @@ a:focus-visible {
 .saved-meta strong {
   font-size: 14px;
   font-weight: 500;
+}
+.saved-weather {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.saved-weather .q-icon {
+  font-size: 15px;
+  color: #4c7c8c;
+}
+.weather-credit {
+  margin-top: 10px;
+  text-align: right;
+  font-size: 11px;
+  color: #9aa8b0;
+}
+.weather-credit a {
+  color: inherit;
 }
 .saved-comment {
   width: 100%;
@@ -1572,6 +1604,15 @@ a:focus-visible {
   }
   .saved-meta strong {
     font-size: 12px;
+  }
+  /* 한 열로 쌓고 날씨는 맨 아래로 */
+  .saved-route {
+    grid-template-columns: auto;
+  }
+  .saved-route > .saved-weather {
+    grid-column: 1;
+    grid-row: auto;
+    order: 1;
   }
   .saved-route strong span {
     margin: 0 3px;

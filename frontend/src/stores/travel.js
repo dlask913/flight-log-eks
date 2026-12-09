@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { guestApi } from '@/api/guest'
 import { flightRecordApi } from '@/api/flight-records'
 import { photoApi } from '@/api/photos'
+import { weatherApi } from '@/api/weather'
 
 // 서버가 발급한 게스트만 브라우저에 기억합니다. 기록은 서버에서 조회합니다.
 const GUEST_KEY = 'skylog-guest-v1'
@@ -14,6 +15,16 @@ function readGuest() {
     // 저장된 값이 없거나 손상된 경우 새로 시작합니다.
   }
   return null
+}
+
+const WEATHER_BATCH_SIZE = 50
+const weatherKey = (airportCode, date) => `${airportCode}:${date}`
+
+// 브라우저 기준 오늘 날짜(yyyy-MM-dd)
+function todayString() {
+  const now = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
 const byFlightDateDesc = (a, b) =>
@@ -34,9 +45,11 @@ function attachPhotos(records, photos) {
 }
 
 export const useTravelStore = defineStore('travel', {
-  state: () => ({ guest: readGuest(), records: [] }),
+  state: () => ({ guest: readGuest(), records: [], weathers: {} }),
   getters: {
     myRecords: (state) => state.records,
+    weatherOf: (state) => (record) =>
+      state.weathers[weatherKey(record.arrAirportCode, record.flightDate)],
   },
   actions: {
     setGuest(guest) {
@@ -76,12 +89,37 @@ export const useTravelStore = defineStore('travel', {
         photoApi.listByGuest(guestId).catch(() => []),
       ])
       this.records = attachPhotos(records, photos)
+      this.loadWeathers(records) // 기다리지 않음: 목록을 먼저 보여주고 날씨는 나중에 채움
     },
     async saveRecord(fields) {
       if (!this.guest) throw new Error('먼저 닉네임을 입력해 주세요.')
       const record = await flightRecordApi.create({ ...fields, guestId: this.guest.guestId })
       this.records = [{ ...record, photos: [] }, ...this.records].sort(byFlightDateDesc)
+      this.loadWeathers([record])
       return record
+    },
+    // 날씨는 부가 정보라 실패해도 기록 표시에는 영향을 주지 않습니다.
+    // 지난 날짜만, 이미 받은 조합은 다시 묻지 않습니다.
+    async loadWeathers(records) {
+      const today = todayString()
+      const queries = new Map()
+      records
+        .filter((record) => record.flightDate < today)
+        .forEach(({ arrAirportCode: airportCode, flightDate: date }) => {
+          const key = weatherKey(airportCode, date)
+          if (!(key in this.weathers)) queries.set(key, { airportCode, date })
+        })
+      const pending = [...queries.values()]
+      for (let i = 0; i < pending.length; i += WEATHER_BATCH_SIZE) {
+        try {
+          const results = await weatherApi.searchDaily(pending.slice(i, i + WEATHER_BATCH_SIZE))
+          results.forEach((weather) => {
+            this.weathers[weatherKey(weather.airportCode, weather.date)] = weather
+          })
+        } catch {
+          // 날씨 없이 기록만 표시합니다.
+        }
+      }
     },
     // 업로드한 사진을 해당 기록에 바로 붙여 목록에 표시합니다.
     async uploadPhotos(flightRecordId, files, onProgress) {

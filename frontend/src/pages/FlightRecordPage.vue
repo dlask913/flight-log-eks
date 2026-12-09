@@ -237,16 +237,27 @@
         >
           <span class="saved-icon"><q-icon name="flight_takeoff" /></span>
           <div class="saved-route">
-            <strong>{{ record.depAirportCode }} <span>—</span> {{ record.arrAirportCode }}</strong
-            ><span
+            <strong>{{ record.depAirportCode }} <span>—</span> {{ record.arrAirportCode }}</strong>
+            <span
+              v-if="travel.weatherOf(record)?.available"
+              class="saved-weather"
+              role="img"
+              title="도착지 날씨"
+              :aria-label="weatherLabel(travel.weatherOf(record))"
+            >
+              <q-icon :name="weatherIcon(travel.weatherOf(record).condition)" />
+              {{ travel.weatherOf(record).label ?? '' }}
+              {{ Math.round(travel.weatherOf(record).temperatureMax) }}° /
+              {{ Math.round(travel.weatherOf(record).temperatureMin) }}°
+            </span>
+            <span
               >{{ airportCity(record.depAirportCode) }} ·
               {{ airportCity(record.arrAirportCode) }}</span
             >
           </div>
           <div class="saved-meta">
-            <strong>{{ record.flightDate.replaceAll('-', '.') }}</strong><span
-              >{{ record.flightNumber }} · {{ seatLabel(record.seatClass) }}</span
-            >
+            <strong>{{ record.flightDate.replaceAll('-', '.') }}</strong>
+            <span>{{ record.flightNumber }} · {{ seatLabel(record.seatClass) }}</span>
           </div>
           <p v-if="record.comment" class="saved-comment">{{ record.comment }}</p>
           <div v-if="record.photos?.length" class="saved-photos">
@@ -267,6 +278,11 @@
           </div>
         </article>
       </div>
+      <p v-if="hasWeather" class="weather-credit">
+        날씨 데이터
+        <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY
+        4.0)
+      </p>
     </section>
     <q-dialog v-model="showSuccess" aria-labelledby="success-title">
       <q-card class="success-card"
@@ -299,7 +315,7 @@
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import AirportSelect from '@/components/AirportSelect.vue'
 import BoardingPass from '@/components/BoardingPass.vue'
@@ -307,6 +323,30 @@ import { airlines, airportCity, seatClasses, seatLabel } from '@/data/flight-cat
 import { useTravelStore } from '@/stores/travel'
 
 const travel = useTravelStore()
+const WEATHER_ICONS = {
+  CLEAR: 'wb_sunny',
+  PARTLY_CLOUDY: 'wb_cloudy',
+  CLOUDY: 'cloud',
+  FOG: 'blur_on',
+  DRIZZLE: 'grain',
+  RAIN: 'umbrella',
+  SNOW: 'ac_unit',
+  THUNDERSTORM: 'thunderstorm',
+}
+const weatherIcon = (condition) => WEATHER_ICONS[condition] ?? 'cloud'
+// 화면 읽기 프로그램용 문장: "도착지 날씨, 흐림, 최고 17도, 최저 8도"
+const weatherLabel = (weather) =>
+  [
+    '도착지 날씨',
+    weather.label,
+    `최고 ${Math.round(weather.temperatureMax)}도`,
+    `최저 ${Math.round(weather.temperatureMin)}도`,
+  ]
+    .filter(Boolean)
+    .join(', ')
+const hasWeather = computed(() =>
+  travel.myRecords.some((record) => travel.weatherOf(record)?.available),
+)
 const recordForm = ref(null)
 const form = reactive(emptyForm())
 const saveError = ref('')

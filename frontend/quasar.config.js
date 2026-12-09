@@ -78,6 +78,7 @@ export default defineConfig((/* ctx */) => {
       // 로컬 개발 시 /api 요청을 각 서비스로 전달합니다. (local 프로필 포트)
       proxy: {
         '/api/photo': 'http://localhost:8082',
+        '/api/weather': 'http://localhost:8084', // '/api'보다 위에 있어야 함
         '/api': 'http://localhost:8081',
       },
     },
