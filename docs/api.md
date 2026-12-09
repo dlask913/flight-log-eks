@@ -1,18 +1,34 @@
-## API 설계 초안
+## API 구성 및 구현 상태
 
-항공 여행 기록·사진 관리 서비스의 API 경로와 대상 서비스를 정리합니다. 
+현재 Controller와 Ingress에 구현된 경로를 정리합니다. 
 
 ### 경로와 대상 서비스
 
-아래는 Ingress 라우팅에 사용할 기본 경로입니다. 개별 API의 전체 엔드포인트 목록은 구현 전에 구체화합니다.
-
-| 기본 경로 | 대상 서비스 | 주요 기능 |
+| 기본 경로 | 대상 서비스 | 현재 제공 기능 |
 | --- | --- | --- |
-| `/` | `frontend` | Vue 3 + Quasar 화면 제공 (API 경로가 아닌 웹 화면 경로) |
-| `/api/flight-records` | `flight-record-service` | 탑승 기록 등록·수정·조회·삭제 |
-| `/api/stats` | `flight-record-service` | 연도별 탑승 횟수, 항공사·공항별 이용 통계 |
-| `/api/catalog` | `flight-record-service` | 항공사·공항 목록 |
-| `/api/guests` | `flight-record-service` | 닉네임을 입력해 게스트 사용 시작 |
-| `/api/media` | `media-service` | 사진 업로드·기록 연결·조회·삭제 및 썸네일 조회 |
+| `/` | `frontend` | Vue 3 + Quasar 화면 제공, history 모드의 `/records/new` 포함 |
+| `/api/guest` | `flight-record-service` | 게스트 생성·닉네임 조회 |
+| `/api/flight-records` | `flight-record-service` | 탑승 기록 생성·게스트별 전체 목록 조회 |
+| `/api/photo` | `media-service` | 사진 업로드·목록·원본·썸네일 조회 |
 
-각 백엔드는 해당 경로를 처리하도록 구현합니다. 서비스 간 사진 확인·정리용 내부 API는 공개 Ingress에 연결하지 않고 Kubernetes Service로 호출합니다. 내부 API의 경로와 호출 권한은 별도로 정의할 예정입니다.
+### 구현된 엔드포인트
+
+| 메서드 | 경로 | 내용 |
+| --- | --- | --- |
+| POST | `/api/guest` | JSON의 `nickname`으로 게스트 생성 |
+| GET | `/api/guest?nickname=...` | 기존 닉네임으로 게스트 조회 |
+| POST | `/api/flight-records` | JSON의 `guestId`와 탑승 정보로 기록 생성 |
+| GET | `/api/flight-records/{guestId}` | 게스트의 전체 기록 조회, 탑승 날짜·기록 ID 내림차순 |
+| POST | `/api/photo` | `multipart/form-data`의 `photoMetadata`와 `imageFiles`로 사진 1~3장 업로드 |
+| GET | `/api/photo?guestId=...` | 게스트 사진 목록 조회, 기록 ID·표시 순서 오름차순 |
+| GET | `/api/photo/{photoId}/file` | 원본 이미지 조회 |
+| GET | `/api/photo/{photoId}/thumbnail` | 썸네일 조회, 없으면 404 |
+
+
+### 예정 기능
+
+- 탑승 기록 수정·삭제, 사진 삭제 및 기존 사진의 기록 연결
+- `/api/stats`: 연도별 탑승 횟수와 항공사·공항별 이용 통계
+- `/api/catalog`: 항공사·공항 목록. 현재는 프론트엔드 정적 데이터를 사용
+- 접근 토큰 인증·게스트 및 기록 소유권 검증
+- 서비스 간 사진 확인·정리용 내부 API와 호출 권한

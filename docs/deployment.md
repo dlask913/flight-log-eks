@@ -276,7 +276,7 @@ curl.exe http://localhost:8081/actuator/health
 
 Flight Record 서비스도 터미널 A에서 `svc/flight-record-service`로 바꾸어 같은 방식으로 확인합니다. 모든 서비스의 롤아웃이 성공하고 Pod가 `1/1 Running`이며, 두 백엔드의 헬스 체크가 `{"status":"UP"}`이면 기동 확인이 완료됩니다.
 
-프론트엔드는 별도 터미널에서 `kubectl port-forward -n flight-record svc/frontend 8080:80`을 실행하고 `http://localhost:8080`으로 화면을 확인합니다. 현재 프론트엔드는 `localStorage` 기반 UI 미리보기이므로, Ingress 구성과 별도로 백엔드 API 연동을 구현해야 합니다.
+프론트엔드는 별도 터미널에서 `kubectl port-forward -n flight-record svc/frontend 8080:80`을 실행하고 `http://localhost:8080`으로 정적 화면 제공을 확인합니다. 
 
 <br>
 

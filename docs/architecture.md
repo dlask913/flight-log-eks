@@ -17,7 +17,7 @@
 | NAT Gateway | Public Subnet A에 1개 | 두 App Private Subnet이 공유하는 외부 IPv4 통신 경로 |
 | EKS Cluster | 1개 | Kubernetes 클러스터, Control Plane은 AWS 관리 |
 | Managed Node Group | 1개, EC2 최소 2대 | 두 App Private Subnet에 걸쳐 워커 노드 운영 |
-| 애플리케이션 | Frontend, Flight Record, Media의 Deployment 3개 | 각 애플리케이션의 복제본을 두 AZ에 분산 배치하도록 설정 |
+| 애플리케이션 | Frontend, Flight Record, Media의 Deployment 3개, 각각 복제본 2개 | 명시적인 노드·AZ 분산 배치 규칙은 미설정 |
 | Amazon RDS | DB Private Subnet A에 Single-AZ 1개 | 백엔드 데이터 저장, Standby 없음 |
 | Amazon EFS | 공유 파일 시스템 1개, Mount Target은 AZ별 1개 | Media Pod들이 EFS CSI Driver를 통해 사진 원본·썸네일 공유 |
 | Amazon ECR | frontend / flight-record-service / media-service 저장소 3개 | 배포 단위별 컨테이너 이미지 보관 |
