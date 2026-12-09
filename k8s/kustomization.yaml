@@ -22,3 +22,5 @@ images:
     newTag: acf40a4
   - name: 452841897831.dkr.ecr.us-west-2.amazonaws.com/flight-record-prod/media-service
     newTag: acf40a4
+  - name: 452841897831.dkr.ecr.us-west-2.amazonaws.com/flight-record-prod/weather-service
+    newTag: acf40a4
