@@ -1,0 +1,13 @@
+# aws-for-fluent-bit 설치 값. 컨테이너 로그를 CloudWatch Logs로 보냅니다.
+# 비용을 줄이려고 앱 namespace(flight-record) 로그만 수집합니다.
+serviceAccount:
+  create: true
+  name: aws-for-fluent-bit # Terraform Pod Identity 연결과 같은 이름
+
+input:
+  path: /var/log/containers/*_flight-record_*.log # 파일명 형식: <pod>_<namespace>_<container>-<id>.log
+
+cloudWatchLogs:
+  region: us-west-2
+  logGroupName: /aws/eks/flight-record-prod-eks/containers # Terraform이 만든 로그 그룹 (7일 보존)
+  autoCreateGroup: false # 그룹은 Terraform이 관리

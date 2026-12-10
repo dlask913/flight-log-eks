@@ -97,10 +97,9 @@ flowchart LR
 
 | 구분 | 리소스 |
 | --- | --- |
-| `kubectl apply -k k8s` | `backend-config`, Deployment 4개, Service 4개, Ingress |
+| Argo CD 자동 동기화 (`k8s/kustomization.yaml`) | `backend-config`, Deployment 4개, Service 4개, Ingress |
 | 별도 YAML 적용 | Namespace, StorageClass, Media PVC, DB 초기화 Job |
 | 배포 문서의 명령으로 생성 | 서비스별 DB Secret, 임시 `rds-master` Secret, `db-init-sql` ConfigMap |
 | 동적 생성 | EFS PV·Access Point, ALB 및 관련 AWS 리소스 |
 | 검증 전용 | `tests/efs/`의 별도 Namespace·StorageClass·PVC·Deployment |
-
-`kubectl delete -k k8s`에는 Namespace·StorageClass·PVC가 포함되지 않습니다. DB 초기화 Job과 임시 마스터 Secret은 초기화 완료 후 정리하며 서비스 DB Secret은 애플리케이션에 사용합니다. EFS 테스트 절차는 [검증 문서](tests/efs/README.md)를 참고합니다.
+ DB 초기화 Job과 임시 마스터 Secret은 초기화 완료 후 정리하며 서비스 DB Secret은 애플리케이션에 사용합니다. EFS 테스트 절차는 [검증 문서](tests/efs/README.md)를 참고합니다.

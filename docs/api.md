@@ -10,6 +10,7 @@
 | `/api/guest` | `flight-record-service` | 게스트 생성·닉네임 조회 |
 | `/api/flight-records` | `flight-record-service` | 탑승 기록 생성·게스트별 전체 목록 조회 |
 | `/api/photo` | `media-service` | 사진 업로드·목록·원본·썸네일 조회 |
+| `/api/weather` | `weather-service` | 공항·날짜별 과거 일별 날씨 일괄 조회 |
 
 ### 구현된 엔드포인트
 
@@ -23,6 +24,7 @@
 | GET | `/api/photo?guestId=...` | 게스트 사진 목록 조회, 기록 ID·표시 순서 오름차순 |
 | GET | `/api/photo/{photoId}/file` | 원본 이미지 조회 |
 | GET | `/api/photo/{photoId}/thumbnail` | 썸네일 조회, 없으면 404 |
+| POST | `/api/weather/daily/search` | 공항 코드·날짜 목록으로 일별 최고·최저 기온과 날씨 조회 (1~50건) |
 
 
 ### 예정 기능

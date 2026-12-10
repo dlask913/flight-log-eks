@@ -1,6 +1,6 @@
 ## Backend
 
-> 탑승 기록과 사진을 독립적으로 관리하는 Spring Boot 기반 MSA 백엔드입니다.
+> 탑승 기록·사진 관리와 과거 날씨 조회를 독립적인 서비스로 구성한 Spring Boot 기반 MSA 백엔드입니다.
 
 <br>
 
@@ -10,13 +10,13 @@
 | --- | --- | --- |
 | `flight-record-service` | 게스트 생성·조회, 탑승 기록 생성·조회 | 전용 PostgreSQL DB |
 | `media-service` | 사진 메타데이터, 파일 업로드·조회, 썸네일 생성·조회 | 전용 PostgreSQL DB + EFS |
+| `weather-service` | 공항·날짜별 과거 날씨 조회, Open-Meteo 연동 | Pod별 Caffeine 메모리 캐시, DB·EFS 없음 |
 
 <br>
 
 ### DB 구성
 
-두 서비스는 같은 PostgreSQL 서버를 사용하더라도 DB를 분리합니다. 테스트 역시 로컬 PostgreSQL의 별도 DB를 사용합니다.
-
+Flight Record와 Media는 같은 PostgreSQL 서버를 사용하더라도 DB를 분리합니다. 두 서비스의 테스트 역시 로컬 PostgreSQL의 별도 DB를 사용합니다. 
 #### 프로필 구성
 
 | 프로필 | flight-record-service DB | media-service DB | HTTP 포트 | 활성화 |
@@ -101,7 +101,7 @@ $env:TEST_DB_PASSWORD = $testCredential.GetNetworkCredential().Password
 
 ### 데이터 모델 (ERD)
 
-
+Weather는 영속 테이블이 없으므로 아래 ERD에는 Flight Record와 Media의 데이터만 포함합니다.
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#eff6ff", "primaryTextColor": "#0f172a", "primaryBorderColor": "#3b82f6", "lineColor": "#64748b", "tertiaryColor": "#f8fafc", "fontFamily": "sans-serif"}}}%%

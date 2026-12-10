@@ -17,10 +17,12 @@
 | NAT Gateway | Public Subnet A에 1개 | 두 App Private Subnet이 공유하는 외부 IPv4 통신 경로 |
 | EKS Cluster | 1개 | Kubernetes 클러스터, Control Plane은 AWS 관리 |
 | Managed Node Group | 1개, EC2 최소 2대 | 두 App Private Subnet에 걸쳐 워커 노드 운영 |
-| 애플리케이션 | Frontend, Flight Record, Media의 Deployment 3개, 각각 복제본 2개 | 명시적인 노드·AZ 분산 배치 규칙은 미설정 |
+| 애플리케이션 | Frontend, Flight Record, Media, Weather의 Deployment 4개, 각각 복제본 2개 | 명시적인 노드·AZ 분산 배치 규칙은 미설정 |
 | Amazon RDS | DB Private Subnet A에 Single-AZ 1개 | 백엔드 데이터 저장, Standby 없음 |
 | Amazon EFS | 공유 파일 시스템 1개, Mount Target은 AZ별 1개 | Media Pod들이 EFS CSI Driver를 통해 사진 원본·썸네일 공유 |
-| Amazon ECR | frontend / flight-record-service / media-service 저장소 3개 | 배포 단위별 컨테이너 이미지 보관 |
+| Amazon ECR | frontend / flight-record-service / media-service / weather-service 저장소 4개 | 배포 단위별 컨테이너 이미지 보관 |
+| Argo CD | EKS 내부 `argocd` Namespace, Helm으로 설치 | Git의 `main:k8s/`를 같은 클러스터의 `flight-record` Namespace에 자동 동기화 |
+| Open-Meteo | VPC 외부의 HTTPS API | Weather가 공항 좌표·시간대·날짜로 과거 날씨 조회 |
 
 <br>
 
@@ -44,7 +46,9 @@ VPC(`10.50.0.0/16`) 안에 Public 2개, App Private 2개, DB Private 2개로 **�
 2. **데이터베이스:** 두 AZ의 Flight Record / Media Pod → 동일한 RDS Single-AZ 인스턴스 내 각 서비스 전용 DB.
 3. **공유 파일:** Media Pod → 해당 AZ의 EFS Mount Target → 사진 원본·썸네일 파일.
 4. **이미지 다운로드:** 두 AZ의 EKS 노드 → Public Subnet A의 공유 NAT Gateway → IGW → ECR 공개 엔드포인트. 이미지 레이어 다운로드에는 Amazon S3 접근도 필요합니다.
-5. **기타 외부 통신:** 두 AZ의 노드 또는 Pod → Public Subnet A의 공유 NAT Gateway → IGW → 외부 API / 패키지 저장소.
+5. **날씨 조회:** 브라우저 → ALB(`/api/weather`) → Weather Pod → Public Subnet A의 공유 NAT Gateway → IGW → Open-Meteo HTTPS API. 캐시에 결과가 있으면 외부 호출을 생략합니다.
+6. **배포 설정 조회:** Argo CD → 공유 NAT Gateway → IGW → GitHub. 가져온 `main:k8s/` 설정은 클러스터 내부 Kubernetes API를 통해 적용합니다. GitHub Actions가 EKS API에 직접 접속하지 않습니다.
+7. **기타 외부 통신:** 두 AZ의 노드 또는 Pod → Public Subnet A의 공유 NAT Gateway → IGW → 외부 API / 패키지 저장소.
 
 EKS에 AWS Load Balancer Controller를 설치합니다. Kubernetes Ingress에 프론트엔드와 백엔드의 요청 경로를 정의하면, Controller가 해당 설정에 따라 ALB를 자동으로 생성하고 관리합니다.
 
@@ -57,7 +61,8 @@ EKS에 AWS Load Balancer Controller를 설치합니다. Kubernetes Ingress에 �
 예를 들어 다음 작업에 사용합니다.
 
 - ECR에서 프론트엔드·백엔드 컨테이너 이미지 다운로드
-- 외부 API 호출
+- Weather의 Open-Meteo 과거 날씨 API 호출
+- Argo CD의 GitHub 저장소 조회
 - 운영체제 패키지나 필요한 파일 다운로드
 
 ```text
