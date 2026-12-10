@@ -1,0 +1,29 @@
+# Argo CD 설치 값. 설치: docs/deployment.md 참고
+# 학습용 최소 구성: t3.medium은 노드당 Pod 17개 제한이라 쓰지 않는 구성 요소는 끕니다.
+dex:
+  enabled: false # SSO 미사용. admin 계정만 사용
+notifications:
+  enabled: false
+applicationSet:
+  replicas: 0 # Application 하나만 사용. 이 차트에는 enabled 설정이 없어 Pod 수를 0으로
+
+configs:
+  params:
+    server.insecure: true # UI는 port-forward로만 접속하므로 TLS 없이 HTTP로 제공
+
+controller:
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }
+repoServer:
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 256Mi }
+server:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 128Mi }
+redis:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 128Mi }

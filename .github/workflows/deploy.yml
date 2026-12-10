@@ -81,7 +81,7 @@ jobs:
       - uses: actions/checkout@v7
 
       # k8s/kustomization.yaml의 newTag를 이번 커밋 해시로 바꿔 커밋합니다.
-      # 배포(kubectl apply -k k8s)는 클러스터 접근이 허용된 곳에서 따로 실행합니다.
+      # push된 태그는 클러스터 안의 Argo CD가 감지해 반영합니다. (Actions는 클러스터에 접근하지 않음)
       # 네 이미지가 같은 태그를 쓰므로 newTag 줄만 바꿉니다. (파일의 주석 유지)
       - name: Update image tags
         run: |

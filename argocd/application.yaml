@@ -1,0 +1,19 @@
+# main 브랜치의 k8s/ (kustomization.yaml)를 flight-record namespace에 반영합니다.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: flight-record
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/dlask913/flight-log-eks.git
+    targetRevision: main
+    path: k8s
+  destination:
+    server: https://kubernetes.default.svc # Argo CD가 설치된 같은 클러스터
+    namespace: flight-record
+  syncPolicy:
+    automated:
+      prune: true    # git에서 지운 리소스는 클러스터에서도 삭제
+      selfHeal: true # kubectl로 직접 바꾼 값은 git 기준으로 되돌림

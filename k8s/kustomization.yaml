@@ -1,5 +1,5 @@
 # 앱 리소스만 묶습니다. namespace, StorageClass, PVC는 넣지 않습니다. (delete -k로 함께 지워지지 않도록)
-# 배포: kubectl apply -k k8s
+# 배포: Argo CD가 main 브랜치의 이 폴더를 자동 반영 (수동 적용: kubectl apply -k k8s)
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: flight-record
