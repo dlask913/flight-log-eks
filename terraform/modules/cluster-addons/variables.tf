@@ -14,3 +14,10 @@ variable "efs_csi_addon_version" {
     error_message = "efs_csi_addon_version은 v4.0.0-eksbuild.1 같은 형식이어야 합니다."
   }
 }
+
+variable "container_log_retention_days" {
+  description = "컨테이너 로그 보존 일수 (CloudWatch Logs)"
+  type        = number
+  default     = 7
+  nullable    = false
+}

@@ -118,6 +118,7 @@ variable "eks_addon_versions" {
     "kube-proxy"             = "v1.37.0-eksbuild.39"
     "coredns"                = "v1.14.7-eksbuild.35"
     "eks-pod-identity-agent" = "v1.5.0-eksbuild.3"
+    "metrics-server"         = "v0.9.1-eksbuild.2" # kubectl top, HPA용 리소스 메트릭
   }
 }
 
