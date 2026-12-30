@@ -11,7 +11,7 @@
 | 3 | ECR | `ecr` | frontend/flight-record-service/media-service/weather-service 저장소 4개, 푸시 시 이미지 스캔, 수명 주기 정책 |
 | 4 | EKS | `eks` | 클러스터·노드 IAM 역할, 클러스터 접근 설정, Managed Node Group 최소·희망 용량 2대, VPC CNI·CoreDNS·kube-proxy·metrics-server 등 기본 Add-on 구성 |
 | 5 | RDS·EFS | `database`, `efs` | DB Subnet Group, RDS Single-AZ 1개, EFS와 App Subnet별 Mount Target 생성, 보안 그룹은 EKS 노드에서 오는 DB 포트·NFS(2049) 접근만 허용 |
-| 6 | 클러스터 내부 구성 | `cluster-addons` + helm | LBC·EFS CSI Driver용 IAM 역할과 Pod Identity 연결, EFS CSI Driver Add-on은 Terraform으로, AWS Load Balancer Controller는 helm으로 설치 |
+| 6 | 클러스터 내부 구성 | `cluster-addons` + helm | LBC·EFS CSI Driver·Fluent Bit용 IAM 역할과 Pod Identity 연결, 컨테이너 로그 그룹, EFS CSI Driver Add-on은 Terraform으로, AWS Load Balancer Controller와 Fluent Bit은 helm으로 설치 |
 | 7 | 애플리케이션 배포 | - | 서비스별 DB·계정과 스키마 준비, 이미지 빌드 및 ECR Push, Deployment·Service·Ingress 및 Media 공유 PVC 배포 |
 | 8 | 빌드·배포 자동화 | `github-actions` + workflow + Argo CD | GitHub OIDC CI 역할(ECR Push), 이미지 빌드·Push와 `newTag` 커밋, Argo CD가 main의 k8s 리소스를 자동 반영 |
 
@@ -62,9 +62,10 @@ terraform/
     ├── cluster-addons/    # 클러스터 내부 컴포넌트용 AWS 권한과 Add-on
     │   ├── versions.tf
     │   ├── variables.tf
-    │   ├── iam.tf         # LBC·EFS CSI 공통 Pod Identity 신뢰 정책
+    │   ├── iam.tf         # LBC·EFS CSI·Fluent Bit 공통 Pod Identity 신뢰 정책
     │   ├── lbc.tf         # LBC IAM 정책·역할, Pod Identity 연결
     │   ├── efs_csi.tf     # EFS CSI IAM 역할, Add-on(Pod Identity 연결 포함)
+    │   ├── fluent_bit.tf  # 컨테이너 로그 그룹, Fluent Bit IAM 역할, Pod Identity 연결
     │   ├── outputs.tf
     │   └── policies/
     │       └── aws-load-balancer-controller-v3.7.1.json  # LBC 공식 IAM 정책 (버전 고정)
@@ -123,6 +124,51 @@ helm install aws-load-balancer-controller eks/aws-load-balancer-controller `
 ```
 
 설치 후 `kubectl get deployment -n kube-system aws-load-balancer-controller`에서 READY가 `2/2`인지 확인합니다. Chart 3.7.1은 컨트롤러 v3.7.1이며, 버전을 올릴 때는 `policies/`의 IAM 정책 파일도 같은 태그로 교체합니다.
+
+<br>
+
+### 컨테이너 로그 수집: Fluent Bit 설치 (6단계)
+
+Fluent Bit은 노드마다 Pod 하나씩(DaemonSet) 실행되며, `flight-record` Namespace의 컨테이너 로그를 CloudWatch Logs로 보냅니다. 로그 그룹(7일 보존)과 IAM 역할, Pod Identity 연결은 `cluster-addons` 모듈이 만들므로 먼저 apply합니다.
+
+설치 후에 새로 쌓이는 로그만 전송하므로 애플리케이션보다 먼저 설치합니다. 프로젝트 루트에서 실행합니다.
+
+```powershell
+helm repo add eks https://aws.github.io/eks-charts
+helm repo update eks
+helm upgrade --install aws-for-fluent-bit eks/aws-for-fluent-bit `
+  -n kube-system `
+  --version 0.2.1 `
+  --values observability/aws-for-fluent-bit-values.yaml
+kubectl rollout status daemonset/aws-for-fluent-bit -n kube-system
+```
+
+`observability/aws-for-fluent-bit-values.yaml`에는 리전과 로그 그룹 이름이 직접 적혀 있습니다. 리전이나 클러스터 이름을 바꾸면 함께 수정합니다.
+
+#### 로그 확인
+
+애플리케이션을 배포한 뒤 최근 로그가 들어오는지 확인합니다.
+
+```powershell
+aws logs tail /aws/eks/flight-record-prod-eks/containers --region us-west-2 --since 10m
+```
+
+특정 서비스의 로그만 보려면 CloudWatch 콘솔의 Logs Insights에서 이 로그 그룹을 선택하고 조회합니다.
+
+```text
+fields @timestamp, kubernetes.pod_name, log
+| filter kubernetes.container_name = "media-service"
+| sort @timestamp desc
+| limit 50
+```
+
+로그가 없으면 Fluent Bit 자체 로그에서 권한 오류(`AccessDenied`)가 있는지 확인합니다.
+
+```powershell
+kubectl logs -n kube-system -l app.kubernetes.io/name=aws-for-fluent-bit --tail=50
+```
+
+> API 요청은 ALB에서 백엔드로 바로 전달되고 백엔드는 요청마다 로그를 남기지 않으므로, 누가 어떤 API를 호출했는지는 이 로그로 확인할 수 없습니다.
 
 <br>
 
@@ -298,7 +344,7 @@ Flight Record와 Weather 서비스도 터미널 A에서 각각 `svc/flight-recor
 | `/` | `frontend` | `/` (기본값) |
 
 - LBC 기본값은 `scheme: internal`, `target-type: instance`이므로 `internet-facing`, `ip`를 명시합니다. (`instance`는 NodePort Service가 필요)
-- `inbound-cidrs`로 내 공인 IP만 허용합니다. 애플리케이션 인증이 아직 없기 때문이며, IP가 바뀌면 값을 수정하고 다시 적용합니다.
+- `inbound-cidrs`로 내 공인 IP만 허용합니다. 애플리케이션 인증이 아직 없기 때문이며, IP가 바뀌면 값을 수정합니다. Argo CD를 등록한 뒤에는 수정한 내용을 `main`에 push해야 반영됩니다. (로컬에서 적용한 값은 Git 기준으로 되돌아감)
 - LBC가 만드는 ALB에는 Terraform `default_tags`가 적용되지 않으므로 `tags` annotation으로 같은 태그를 붙입니다.
 
 ```powershell

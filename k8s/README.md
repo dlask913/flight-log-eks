@@ -53,6 +53,7 @@ flowchart TB
     NAT --> WEATHER
     BP -->|"PostgreSQL :5432"| FDB
     MP -->|"PostgreSQL :5432"| MDB
+    BP -->|"기록 삭제 시 사진 삭제 요청<br/>/internal/photos"| MS
     MP --- PVC
     PVC -. "storageClassName" .-> SC
     PVC -. "바인딩" .-> PV
@@ -102,4 +103,5 @@ flowchart LR
 | 배포 문서의 명령으로 생성 | 서비스별 DB Secret, 임시 `rds-master` Secret, `db-init-sql` ConfigMap |
 | 동적 생성 | EFS PV·Access Point, ALB 및 관련 AWS 리소스 |
 | 검증 전용 | `tests/efs/`의 별도 Namespace·StorageClass·PVC·Deployment |
- DB 초기화 Job과 임시 마스터 Secret은 초기화 완료 후 정리하며 서비스 DB Secret은 애플리케이션에 사용합니다. EFS 테스트 절차는 [검증 문서](tests/efs/README.md)를 참고합니다.
+
+DB 초기화 Job과 임시 마스터 Secret은 초기화 완료 후 정리하며 서비스 DB Secret은 애플리케이션에 사용합니다. EFS 테스트 절차는 [검증 문서](tests/efs/README.md)를 참고합니다.

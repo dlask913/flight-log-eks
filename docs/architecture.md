@@ -22,6 +22,9 @@
 | Amazon EFS | 공유 파일 시스템 1개, Mount Target은 AZ별 1개 | Media Pod들이 EFS CSI Driver를 통해 사진 원본·썸네일 공유 |
 | Amazon ECR | frontend / flight-record-service / media-service / weather-service 저장소 4개 | 배포 단위별 컨테이너 이미지 보관 |
 | Argo CD | EKS 내부 `argocd` Namespace, Helm으로 설치 | Git의 `main:k8s/`를 같은 클러스터의 `flight-record` Namespace에 자동 동기화 |
+| metrics-server | EKS Add-on | 노드·Pod의 CPU·메모리 사용량 제공 (`kubectl top`) |
+| Fluent Bit | 노드마다 Pod 1개(DaemonSet), Helm으로 설치 | `flight-record` Namespace의 컨테이너 로그를 CloudWatch Logs로 전송 |
+| CloudWatch Logs | 로그 그룹 2개, 7일 보존 | 컨테이너 로그와 EKS control plane 로그(audit·authenticator) 보관 |
 | Open-Meteo | VPC 외부의 HTTPS API | Weather가 공항 좌표·시간대·날짜로 과거 날씨 조회 |
 
 <br>
@@ -48,7 +51,9 @@ VPC(`10.50.0.0/16`) 안에 Public 2개, App Private 2개, DB Private 2개로 **�
 4. **이미지 다운로드:** 두 AZ의 EKS 노드 → Public Subnet A의 공유 NAT Gateway → IGW → ECR 공개 엔드포인트. 이미지 레이어 다운로드에는 Amazon S3 접근도 필요합니다.
 5. **날씨 조회:** 브라우저 → ALB(`/api/weather`) → Weather Pod → Public Subnet A의 공유 NAT Gateway → IGW → Open-Meteo HTTPS API. 캐시에 결과가 있으면 외부 호출을 생략합니다.
 6. **배포 설정 조회:** Argo CD → 공유 NAT Gateway → IGW → GitHub. 가져온 `main:k8s/` 설정은 클러스터 내부 Kubernetes API를 통해 적용합니다. GitHub Actions가 EKS API에 직접 접속하지 않습니다.
-7. **기타 외부 통신:** 두 AZ의 노드 또는 Pod → Public Subnet A의 공유 NAT Gateway → IGW → 외부 API / 패키지 저장소.
+7. **로그 전송:** 각 노드의 Fluent Bit → 공유 NAT Gateway → IGW → CloudWatch Logs.
+8. **서비스 간 호출:** 탑승 기록을 삭제하면 Flight Record Pod → `media-service` Service → Media Pod 순서로 연결된 사진 삭제를 요청합니다(`DELETE /internal/photos`). 클러스터 내부 통신이며 Ingress에는 이 경로가 없습니다.
+9. **기타 외부 통신:** 두 AZ의 노드 또는 Pod → Public Subnet A의 공유 NAT Gateway → IGW → 외부 API / 패키지 저장소.
 
 EKS에 AWS Load Balancer Controller를 설치합니다. Kubernetes Ingress에 프론트엔드와 백엔드의 요청 경로를 정의하면, Controller가 해당 설정에 따라 ALB를 자동으로 생성하고 관리합니다.
 
@@ -63,6 +68,7 @@ EKS에 AWS Load Balancer Controller를 설치합니다. Kubernetes Ingress에 �
 - ECR에서 프론트엔드·백엔드 컨테이너 이미지 다운로드
 - Weather의 Open-Meteo 과거 날씨 API 호출
 - Argo CD의 GitHub 저장소 조회
+- Fluent Bit의 CloudWatch Logs 로그 전송
 - 운영체제 패키지나 필요한 파일 다운로드
 
 ```text
